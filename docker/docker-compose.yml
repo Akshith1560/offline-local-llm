@@ -1,60 +1,33 @@
-version: '3.8'
-
 services:
   backend:
     build:
-      context: .
-      dockerfile: Dockerfile.backend
+      context: ..
+      dockerfile: docker/Dockerfile.backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - DEBUG=False
-      - LOG_LEVEL=INFO
-      - LLM_FRAMEWORK=ollama
-      - OLLAMA_HOST=http://ollama:11434
-      - OLLAMA_MODEL=llama2
+      HOST: 0.0.0.0
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-llama3.2}"
+      EMBEDDING_MODEL: "${EMBEDDING_MODEL:-nomic-embed-text}"
+      VECTOR_DB_PATH: /app/private_data
+      API_KEY: "${API_KEY:-}"
     volumes:
-      - ./backend:/app/backend
-      - ./chroma_data:/app/chroma_data
-      - ./uploads:/app/uploads
-      - ./logs:/app/logs
+      - private_data:/app/private_data
     depends_on:
       - ollama
-    networks:
-      - llm-network
-    restart: unless-stopped
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=http://localhost:8000
-    volumes:
-      - ./frontend:/app/frontend
-    depends_on:
-      - backend
-    networks:
-      - llm-network
-    restart: unless-stopped
-
+    networks: [private]
   ollama:
     image: ollama/ollama:latest
-    ports:
-      - "11434:11434"
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: "1"
     volumes:
       - ollama_data:/root/.ollama
-    networks:
-      - llm-network
-    restart: unless-stopped
-    environment:
-      - OLLAMA_HOST=0.0.0.0:11434
-
+    networks: [private]
 volumes:
+  private_data:
   ollama_data:
-
 networks:
-  llm-network:
-    driver: bridge
+  private:
+    internal: true

@@ -1,0 +1,26 @@
+name: Platform checks
+on: [push, pull_request]
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt
+      - run: python -m compileall -q backend scripts
+      - run: python -m pytest backend/tests -q
+      - run: node --check backend/web/app.js
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker/docker-compose.yml config --quiet
+      - run: docker compose -f docker/docker-compose.yml -f docker/compose.gpu.yml config --quiet
+      - run: docker compose -f docker/docker-compose.yml build backend
+      - run: |
+          docker compose -f docker/docker-compose.yml run --rm --no-deps backend python -m pytest backend/tests -q
