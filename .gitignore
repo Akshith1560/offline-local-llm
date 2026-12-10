@@ -81,3 +81,5 @@ wheelhouse/
 *.gguf
 
 .cloud.env
+
+.free-cloud/
