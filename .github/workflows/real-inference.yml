@@ -1,0 +1,97 @@
+name: Real local inference acceptance
+on:
+  push:
+    branches: [development/free-cloud]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r backend/requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Run private local model engine
+        run: |
+          docker run -d --name local-test-engine -p 127.0.0.1:11434:11434 -e OLLAMA_NO_CLOUD=1 ollama/ollama:latest
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec local-test-engine ollama pull qwen2.5:1.5b
+          docker exec local-test-engine ollama pull nomic-embed-text
+      - name: Real inference, persistence, authentication and browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          export API_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$API_KEY"
+          export CLOUD_MODE=1 HOST=127.0.0.1 PORT=8000
+          export OLLAMA_MODEL=qwen2.5:1.5b EMBEDDING_MODEL=nomic-embed-text
+          export VECTOR_DB_PATH="$RUNNER_TEMP/acceptance-vectors"
+          start_backend() {
+            python backend/app.py > "$RUNNER_TEMP/backend.log" 2>&1 &
+            backend_pid=$!
+            for i in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:8000/health >/dev/null; then return 0; fi
+              sleep 1
+            done
+            cat "$RUNNER_TEMP/backend.log"
+            return 1
+          }
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          start_backend
+          python scripts/smoke_test.py --model qwen2.5:1.5b --documents
+          python - <<'PY'
+          import os, httpx
+          with httpx.Client(base_url="http://127.0.0.1:8000", timeout=240, trust_env=False) as c:
+              assert c.get("/api/models").status_code == 401
+              c.headers["X-API-Key"] = os.environ["API_KEY"]
+              assert c.get("/api/models", headers={"Origin":"https://invalid.example"}).status_code == 403
+              r = c.post("/api/documents/upload", files={"file":("persistence.txt", b"Synthetic persistence marker: AMBER-2641.", "text/plain")})
+              r.raise_for_status()
+              assert any(d["filename"]=="persistence.txt" for d in c.get("/api/documents").json()["documents"])
+              print("PASS: API authentication, origin protection, document indexing")
+          PY
+          kill "$backend_pid"
+          wait "$backend_pid" || true
+          start_backend
+          python - <<'PY'
+          import os, httpx
+          from playwright.sync_api import sync_playwright
+          key = os.environ["API_KEY"]
+          with httpx.Client(base_url="http://127.0.0.1:8000",headers={"X-API-Key":key},timeout=240,trust_env=False) as c:
+              docs = c.get("/api/documents").json()["documents"]
+              doc = next(d for d in docs if d["filename"] == "persistence.txt")
+              r = c.post("/api/chat",json={"message":"What is the persistence marker?","use_documents":True,"max_tokens":60})
+              r.raise_for_status()
+              assert any(s["doc_id"]==doc["id"] and "AMBER-2641" in s["text"] for s in r.json()["sources"])
+              print("PASS: database and retrieval survive process restart")
+              with sync_playwright() as p:
+                  browser = p.chromium.launch()
+                  page = browser.new_page()
+                  page.goto("http://127.0.0.1:8000")
+                  page.locator("#key").fill(key)
+                  page.locator("#refresh").click()
+                  page.locator("#model option").first.wait_for(state="attached",timeout=60000)
+                  page.locator("#prompt").fill("Say hello briefly.")
+                  page.locator("#send").click()
+                  page.wait_for_function("document.getElementById('status').textContent.includes('Completed locally')",timeout=240000)
+                  assert page.locator(".message.assistant").last.inner_text().strip()
+                  browser.close()
+                  print("PASS: authenticated browser UI and real streamed model response")
+              c.delete("/api/documents/"+doc["id"]).raise_for_status()
+              assert not any(d["id"]==doc["id"] for d in c.get("/api/documents").json()["documents"])
+              print("PASS: document deletion")
+          PY
+      - name: Clean up local inference engine
+        if: always()
+        run: docker rm -f local-test-engine || true
