@@ -36,3 +36,7 @@ Loopback binding by default; Compose publishes only loopback, does not publish O
 ## Next milestones
 
 Conversation history with explicit storage consent, individual users and RBAC, encryption, safe document parsing, richer source verification, benchmarks, multilingual evaluation, offline speech and vision, React/TypeScript workspace, and controlled human-approved automation. No autonomous external actions or shell execution in this milestone.
+
+## Milestone 2
+
+See [Windows testing guide](TESTING_WINDOWS.md). Added bounded conversational context, opt-in plaintext browser history, stream completion validation, cancellation control, measured response timing, trusted-host checks, integration tests with simulated engines and real persistent Chroma, Windows CI and Docker backend build/test jobs. Optional NVIDIA Compose override is unverified on target hardware. No per-user accounts or enterprise security yet.

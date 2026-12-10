@@ -1,6 +1,22 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let busy = false;
+let busy = false, controller = null, history = [];
+const storageKey = "private-ai-chat-v2";
+function saveHistory() {
+  try {
+    if ($("memory").checked) localStorage.setItem(storageKey, JSON.stringify(history.slice(-12)));
+    else localStorage.removeItem(storageKey);
+  } catch (_) { status("Browser storage unavailable."); }
+}
+function restoreHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (!Array.isArray(saved)) return;
+    history = saved.filter(x => x && ["user","assistant"].includes(x.role) && typeof x.content === "string").slice(-12);
+    $("memory").checked = true;
+    for (const entry of history) message(entry.role, entry.content);
+  } catch (_) { /* invalid local storage */ }
+}
 const status = text => { $("status").textContent = text; };
 async function api(path, options = {}) {
   const headers = new Headers(options.headers);
@@ -47,7 +63,9 @@ function message(role, value) {
 }
 $("refresh").onclick = refresh;
 $("key").onchange = refresh;
-$("clear").onclick = () => { if (!busy) $("chat").replaceChildren(); };
+$("clear").onclick = () => { if (!busy) { history = []; $("chat").replaceChildren(); saveHistory(); } };
+$("memory").onchange = saveHistory;
+$("stop").onclick = () => { if (controller) controller.abort(); };
 $("upload").onclick = async () => {
   const file = $("file").files[0]; if (!file) return status("Choose a document first.");
   $("upload").disabled = true;
@@ -62,22 +80,22 @@ $("composer").onsubmit = async event => {
   event.preventDefault();
   if (busy || !$("model").value) return status("Select an available local model.");
   const prompt = $("prompt").value.trim(); if (!prompt) return;
-  busy = true; $("send").disabled = true;
+  busy = true; controller = new AbortController(); $("send").disabled = true; $("stop").disabled = false;
   message("user", prompt); const output = message("assistant", "");
   $("prompt").value = "";
   try {
     const [engine, model] = JSON.parse($("model").value);
-    const response = await api("/api/chat/stream", {method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message:prompt, engine, model, use_documents:$("rag").checked})});
+    const response = await api("/api/chat/stream", {method:"POST", signal:controller.signal, headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message:prompt, engine, model, history:history.slice(-12), use_documents:$("rag").checked})});
     const reader = response.body.getReader(), decoder = new TextDecoder();
-    let buffer = "", finished = false, sources = [];
+    let buffer = "", finished = false, sources = [], metrics = {};
     const handle = line => {
       if (!line.trim()) return;
       const data = JSON.parse(line);
       if (data.type === "token") output.textContent += data.text;
       if (data.type === "sources") sources = data.sources;
       if (data.type === "error") throw Error(data.detail);
-      if (data.type === "done") finished = true;
+      if (data.type === "done") { finished = true; metrics = data.metrics || {}; }
     };
     try {
       for (;;) {
@@ -94,8 +112,10 @@ $("composer").onsubmit = async event => {
       source.textContent = sources.map((s,i) => "["+(i+1)+"] "+s.filename+" · chunk "+s.chunk).join("\n");
       $("chat").append(source);
     }
-    status("Response completed locally.");
+    history.push({role:"user",content:prompt},{role:"assistant",content:output.textContent.slice(0,4096)}); history = history.slice(-12); saveHistory();
+    status("Completed locally · first chunk " + (metrics.first_chunk_ms ?? "—") + " ms · total " + (metrics.elapsed_ms ?? "—") + " ms");
   } catch (error) { output.textContent += "\n" + error.message; status("Response incomplete."); }
-  finally { busy = false; $("send").disabled = false; }
+  finally { busy = false; controller = null; $("send").disabled = false; $("stop").disabled = true; }
 };
+restoreHistory();
 refresh();

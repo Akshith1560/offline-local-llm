@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -11,6 +12,8 @@ import httpx
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from typing import Literal
 from pydantic import BaseModel, Field
 from services.knowledge import Knowledge
 
@@ -36,8 +39,13 @@ DEFAULT = os.getenv("OLLAMA_MODEL", "llama3.2")
 LIMIT = 10 * 1024 * 1024
 ROOT = Path(__file__).resolve().parent
 
+class HistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4096)
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4096)
+    history: list[HistoryMessage] = Field(default_factory=list, max_length=12)
     engine: str | None = None
     model: str | None = Field(default=None, max_length=200)
     use_documents: bool = False
@@ -57,6 +65,8 @@ async def lifespan(app):
 
 app = FastAPI(title="Private AI Platform", version="2.0.0-dev", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
@@ -89,7 +99,7 @@ async def models(engine):
         r.raise_for_status()
         data = r.json()
         return [name for m in data.get("models" if engine == "ollama" else "data", [])
-                if local_model(name := m.get("name" if engine == "ollama" else "id")) and name != EMBED]
+                if local_model(name := m.get("name" if engine == "ollama" else "id")) and name.removesuffix(":latest") != EMBED.removesuffix(":latest")]
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(503, "Local model engine unavailable")
 
@@ -136,7 +146,14 @@ async def prepare(req):
     if sources:
         user += "\n\nReference excerpts:\n" + "\n".join(
             f"[{i}] {s['text']}" for i, s in enumerate(sources, 1))
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    history = []
+    remaining = 8000
+    for msg in reversed(req.history):
+        if len(msg.content) > remaining:
+            break
+        history.insert(0, msg.model_dump())
+        remaining -= len(msg.content)
+    messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user}]
     return engine, model, messages, sources
 
 async def generate(req, engine, model, messages):
@@ -151,6 +168,7 @@ async def generate(req, engine, model, messages):
                        "temperature": req.temperature, "top_p": req.top_p, "max_tokens": req.max_tokens}
         async with app.state.http.stream("POST", url, json=payload) as response:
             response.raise_for_status()
+            completed = False
             async for line in response.aiter_lines():
                 if not line:
                     continue
@@ -159,6 +177,7 @@ async def generate(req, engine, model, messages):
                         continue
                     line = line[5:].strip()
                     if line == "[DONE]":
+                        completed = True
                         break
                     data = json.loads(line)
                     choices = data.get("choices", [])
@@ -168,26 +187,39 @@ async def generate(req, engine, model, messages):
                     if data.get("error"):
                         raise ValueError("Engine error")
                     chunk = data.get("message", {}).get("content")
+                    if data.get("done") is True:
+                        completed = True
                 if chunk:
                     yield chunk
+            if not completed:
+                raise ValueError("Incomplete engine stream")
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(503, "Local generation failed")
 
 @app.post("/api/chat")
 async def chat(req: ChatRequest):
     engine, model, messages, sources = await prepare(req)
+    start = time.perf_counter()
     response = "".join([c async for c in generate(req, engine, model, messages)])
-    return {"response": response, "model": model, "engine": engine, "context_used": bool(sources), "sources": sources}
+    return {"response": response, "model": model, "engine": engine, "context_used": bool(sources), "sources": sources,
+            "metrics": {"elapsed_ms": round((time.perf_counter()-start)*1000), "characters": len(response)}}
 
 @app.post("/api/chat/stream")
 async def stream(req: ChatRequest):
     engine, model, messages, sources = await prepare(req)
     async def events():
         yield json.dumps({"type": "sources", "sources": sources, "model": model}) + "\n"
+        start = time.perf_counter()
+        first = None
+        characters = 0
         try:
             async for chunk in generate(req, engine, model, messages):
+                if first is None:
+                    first = round((time.perf_counter()-start)*1000)
+                characters += len(chunk)
                 yield json.dumps({"type": "token", "text": chunk}) + "\n"
-            yield '{"type":"done"}\n'
+            yield json.dumps({"type": "done", "metrics": {"elapsed_ms": round((time.perf_counter()-start)*1000),
+                              "first_chunk_ms": first, "characters": characters}}) + "\n"
         except HTTPException:
             yield '{"type":"error","detail":"Local generation failed"}\n'
     return StreamingResponse(events(), media_type="application/x-ndjson")

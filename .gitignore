@@ -73,3 +73,9 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Local private data and downloaded model artifacts
+private_data/
+.venv/
+wheelhouse/
+*.gguf
