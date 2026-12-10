@@ -8,12 +8,11 @@ A personal GitHub Free plan includes 120 core-hours and 15 GB-month storage each
 
 ## Start from browser
 
-1. Open this branch in GitHub and select Code > Codespaces > New codespace. Explicitly select the 2-core machine and confirm the cost/usage details.
-2. In the browser terminal install Ollama according to https://ollama.com/download/linux. Review any installer before executing it. If the installer starts Ollama automatically, stop that process using the official instructions before continuing.
-3. Run `bash scripts/free_cloud_prepare.sh` once. The script downloads packages and the two small models into the remote workspace.
-4. Run `bash scripts/free_cloud_start.sh`. Keep the terminal open.
-5. In Ports verify 8000 is Private, then open its preview URL. Enter the API key from `.free-cloud/api-key` (read privately, never paste into chat or commits). Do not expose port 11434.
-6. In a second terminal: `API_KEY="$(cat .free-cloud/api-key)" .venv/bin/python scripts/smoke_test.py --documents`.
-7. Stop the application with Ctrl+C, then stop the Codespace at https://github.com/codespaces. Stopped storage still counts. Deleting a Codespace destroys uncommitted local data and the index; back up approved synthetic fixtures if needed. Never commit secrets, models or private documents.
+1. Check personal billing quota and block paid overages. Open this branch, choose Code > Codespaces > New codespace, and select the 2-core machine. Creation consumes included quota.
+2. The dev container automatically runs the official Ollama installer if needed, installs Python packages, downloads the two models and runs tests. This needs internet inside the cloud environment and executes the official, unpinned installer; review the setup scripts before creation. If the installer launches an Ollama service, preparation fails safely; stop the conflicting service and retry.
+3. The post-start hook launches the app after preparation. In Ports verify 8000 is Private, then open the preview. Enter the key from `.free-cloud/api-key` (read privately from your own cloud terminal; never share it).
+4. If setup fails, inspect `.free-cloud/runtime.log` and creation logs. From the cloud terminal run `bash scripts/free_cloud_bootstrap.sh` then `bash scripts/free_cloud_launch.sh` after stopping any conflicting process. No local installation required.
+5. Test real inference in the cloud terminal: `API_KEY="$(cat .free-cloud/api-key)" .venv/bin/python scripts/smoke_test.py --documents`.
+6. Stop the Codespace at https://github.com/codespaces when finished. Stopped storage still counts; deleting the Codespace destroys uncommitted data. Never commit secrets, models or private documents.
 
 Default qwen2.5:1.5b is intentionally small; output quality and CPU speed are limited. Browser preview proxy compatibility, real inference and storage usage are not yet verified. Codespaces allows public internet egress; local model mode and application endpoint controls are not equivalent to network isolation. This is development-only, not production security.

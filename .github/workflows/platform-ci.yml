@@ -28,3 +28,5 @@ jobs:
       - run: docker compose -p private-ai-cloud -f docker/docker-compose.yml -f docker/compose.cloud.yml -f docker/compose.gpu.yml config --quiet
         env:
           API_KEY: ci-test-only-not-a-real-secret-1234567890
+      - run: bash -n scripts/free_cloud_bootstrap.sh scripts/free_cloud_launch.sh scripts/free_cloud_prepare.sh scripts/free_cloud_start.sh
+      - run: python -m json.tool .devcontainer/devcontainer.json > /dev/null

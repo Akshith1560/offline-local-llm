@@ -30,6 +30,7 @@ for i in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then break; fi
   sleep 1
 done
+curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
 ollama list
 echo "Use the Ports tab, verify port 8000 is Private, then open the browser preview."
 echo "Your API key is in .free-cloud/api-key. Read it privately in your own terminal."

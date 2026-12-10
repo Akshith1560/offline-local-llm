@@ -20,6 +20,7 @@ for i in $(seq 1 60); do
   if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then break; fi
   sleep 1
 done
+curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
 ollama pull qwen2.5:1.5b
 ollama pull nomic-embed-text
 .venv/bin/python -m pytest backend/tests -q

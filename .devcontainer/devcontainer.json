@@ -28,5 +28,7 @@
         "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
       }
     }
-  }
+  },
+  "postCreateCommand": "bash scripts/free_cloud_bootstrap.sh",
+  "postStartCommand": "bash scripts/free_cloud_launch.sh"
 }
