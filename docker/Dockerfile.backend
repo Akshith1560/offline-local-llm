@@ -4,5 +4,6 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./backend/
+COPY scripts/smoke_test.py ./scripts/smoke_test.py
 EXPOSE 8000
 CMD ["python", "backend/app.py"]

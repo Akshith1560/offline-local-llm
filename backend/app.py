@@ -34,6 +34,20 @@ ENGINE = os.getenv("LLM_FRAMEWORK", "ollama")
 if ENGINE not in {"ollama", "vllm", "both"}:
     raise ValueError("Unsupported LLM_FRAMEWORK")
 KEY = os.getenv("API_KEY", "")
+CLOUD_MODE = os.getenv("CLOUD_MODE", "0") == "1"
+CLOUD_ORIGIN = os.getenv("CLOUD_ORIGIN", "").rstrip("/")
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"] if not CLOUD_MODE else ["localhost", "127.0.0.1"]
+if CLOUD_MODE:
+    if len(KEY) < 32:
+        raise ValueError("Cloud mode requires a random API key of at least 32 characters")
+    if CLOUD_ORIGIN:
+        origin = urlsplit(CLOUD_ORIGIN)
+        if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
+                or origin.path or origin.query or origin.fragment or "*" in origin.hostname):
+            raise ValueError("CLOUD_ORIGIN must be one exact HTTPS origin")
+        ALLOWED_HOSTS.append(origin.hostname)
+elif CLOUD_ORIGIN:
+    raise ValueError("CLOUD_ORIGIN requires CLOUD_MODE")
 EMBED = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 DEFAULT = os.getenv("OLLAMA_MODEL", "llama3.2")
 LIMIT = 10 * 1024 * 1024
@@ -66,7 +80,7 @@ async def lifespan(app):
 app = FastAPI(title="Private AI Platform", version="2.0.0-dev", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
@@ -74,7 +88,7 @@ async def protect(request: Request, call_next):
         if KEY and not hmac.compare_digest(request.headers.get("x-api-key", ""), KEY):
             return JSONResponse({"detail": "Authentication required"}, status_code=401)
         origin = request.headers.get("origin")
-        if origin and origin != str(request.base_url).rstrip("/"):
+        if origin and origin not in {str(request.base_url).rstrip("/"), CLOUD_ORIGIN}:
             return JSONResponse({"detail": "Cross-origin requests denied"}, status_code=403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Cross-site requests denied"}, status_code=403)
