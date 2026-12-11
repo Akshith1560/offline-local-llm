@@ -19,7 +19,7 @@ export OLLAMA_HOST=http://127.0.0.1:11434 OLLAMA_NO_CLOUD=1
 export OLLAMA_MODEL=qwen2.5:1.5b EMBEDDING_MODEL=nomic-embed-text
 export OLLAMA_MODELS="$PWD/.free-cloud/models"
 export VECTOR_DB_PATH="$PWD/.free-cloud/vectors"
-export OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_CONTEXT_LENGTH=4096
+export OLLAMA_KEEP_ALIVE=15m OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_CONTEXT_LENGTH=4096
 if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
   echo "Stop the existing Ollama process before starting." >&2; exit 1
 fi

@@ -8,5 +8,5 @@ if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
   echo "Workspace is already responding."
   exit 0
 fi
-nohup flock -n .free-cloud/launch.lock bash scripts/free_cloud_start.sh > .free-cloud/runtime.log 2>&1 < /dev/null &
+nohup flock -n .free-cloud/launch.lock bash scripts/free_cloud_supervise.sh > .free-cloud/runtime.log 2>&1 < /dev/null &
 echo "Check Ports > 8000 (Private) and .free-cloud/runtime.log for readiness."

@@ -1,1 +1,21 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private AI — Workspace</title><link rel="stylesheet" href="/assets/style.css"><script src="/assets/app.js" defer></script></head><body><main><aside><h1>Private AI</h1><p class="muted">Local intelligence workspace</p><button id="refresh">Refresh engines</button><label for="key">Access key (if configured)</label><input id="key" type="password" autocomplete="off"><label for="model">Local model</label><select id="model"></select><p id="health" role="status">Checking local engines…</p><h2>Knowledge library</h2><input id="file" type="file" accept=".pdf,.docx,.md,.txt"><button id="upload">Index document</button><div id="documents"></div></aside><section><header><div><span class="muted">PRIVATE WORKSPACE</span><h2>Intelligence, on your terms.</h2></div><div class="actions"><button id="stop" disabled>Stop</button><button id="clear">Clear chat</button></div></header><div id="chat" aria-live="polite"><p class="muted">Select an installed model and start a conversation.</p></div><form id="composer"><div class="options"><label><input type="checkbox" id="rag"> Use local documents</label><label><input type="checkbox" id="memory"> Remember chat on this browser</label></div><p class="muted">Saved chat is not encrypted. Leave memory off for sensitive data.</p><textarea id="prompt" maxlength="4096" required placeholder="Ask anything about your local knowledge…"></textarea><button id="send">Send</button></form><p id="status" role="status"></p></section></main></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private AI · Studio</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head>
+<body><main>
+<aside id="panel">
+<div class="row"><h1><i></i> Private AI</h1><button id="close" class="mobile" aria-label="Close sidebar">×</button></div>
+<button id="new">＋ New chat</button>
+<small>Workspace</small>
+<label for="key">Access key</label><div class="row"><input id="key" type="password" autocomplete="off" placeholder="Paste key privately"><button id="refresh">Connect</button></div>
+<label for="model">Local model</label><select id="model"><option value="">Connect to load models</option></select>
+<div id="health" role="status">Checking engine…</div>
+<small>Knowledge library</small>
+<input id="file" aria-label="Document" type="file" accept=".pdf,.docx,.md,.txt"><button id="upload">Index document</button><div id="documents"></div>
+<small>Conversations</small><label><input type="checkbox" id="memory"> Save on this browser</label>
+<p class="note">Unencrypted. Turn off to erase saved chats on this device.</p><div id="threads"></div>
+</aside>
+<section><header><button id="menu" class="mobile" aria-label="Open sidebar">☰</button><b id="current">New chat</b><button id="clear">Clear chat</button><button id="theme" aria-label="Change theme">System</button></header>
+<div id="chat" aria-live="polite"><div id="welcome"><div class="orb"></div><small>Private workspace</small><h2>What’s on your mind?</h2><p>Ask a question or explore your documents.</p>
+<div class="ideas"><button data-fill="Explain this concept in simple terms: ">Explain a concept</button><button data-fill="Summarize the indexed documents with citations." id="summary">Summarize documents</button><button data-fill="Quiz me on ">Quiz me</button></div></div></div>
+<footer><form id="composer"><textarea aria-label="Message" id="prompt" maxlength="4096" required placeholder="Message Private AI…"></textarea>
+<div class="tools"><label><input type="checkbox" id="rag"> Documents</label><select id="depth" aria-label="Answer length"><option value="160">Quick</option><option selected value="512">Balanced</option><option value="1024">Detailed</option></select><button type="button" id="stop" disabled>Stop</button><button id="send">Send ↑</button></div></form>
+<div id="status" role="status"></div></footer></section></main></body></html>
