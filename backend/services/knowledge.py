@@ -35,6 +35,24 @@ def chunks(text, size=900, overlap=100):
         raise ValueError("Too many chunks")
     return result
 
+def search_terms(text):
+    return set(re.findall(r"[^\W_]+(?:[-.][^\W_]+)*", text.casefold()))
+
+
+def rerank(matches, query, limit):
+    terms = search_terms(query)
+    if not terms:
+        return matches[:limit]
+    # Keep semantic similarity as the primary signal and reward exact identifiers.
+    identifiers = {term for term in terms if any(c.isdigit() for c in term)}
+    def score(match):
+        words = search_terms(match["text"])
+        lexical = len(words & terms) / len(terms)
+        exact = len(words & identifiers)
+        return match["distance"] - 0.25 * lexical - 0.15 * min(exact, 2)
+    return sorted(matches, key=score)[:limit]
+
+
 class Knowledge:
     def __init__(self, path, model, origin):
         import chromadb
@@ -103,7 +121,8 @@ class Knowledge:
             count = self.collection.count()
             if not count:
                 return []
-            result = self.collection.query(query_embeddings=vector, n_results=min(k, count),
+            result = self.collection.query(query_embeddings=vector, n_results=min(max(20, k * 4), count),
                 include=["documents", "metadatas", "distances"])
-        return [{**m, "text": text, "distance": float(distance)}
+        matches = [{**m, "text": text, "distance": float(distance)}
                 for m, text, distance in zip(result["metadatas"][0], result["documents"][0], result["distances"][0])]
+        return rerank(matches, query, k)
