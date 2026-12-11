@@ -66,7 +66,7 @@ jobs:
           start_backend
           python - <<'PY'
           import os, httpx
-          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import sync_playwright, expect
           key = os.environ["API_KEY"]
           with httpx.Client(base_url="http://127.0.0.1:8000",headers={"X-API-Key":key},timeout=240,trust_env=False) as c:
               docs = c.get("/api/documents").json()["documents"]
@@ -84,7 +84,7 @@ jobs:
                   page.locator("#model option").first.wait_for(state="attached",timeout=60000)
                   page.locator("#prompt").fill("Say hello briefly.")
                   page.locator("#send").click()
-                  page.wait_for_function("document.getElementById('status').textContent.includes('Completed locally')",timeout=240000)
+                  expect(page.locator("#status")).to_contain_text("Completed locally", timeout=240000)
                   assert page.locator(".message.assistant").last.inner_text().strip()
                   browser.close()
                   print("PASS: authenticated browser UI and real streamed model response")
