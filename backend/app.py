@@ -88,7 +88,16 @@ async def protect(request: Request, call_next):
         if KEY and not hmac.compare_digest(request.headers.get("x-api-key", ""), KEY):
             return JSONResponse({"detail": "Authentication required"}, status_code=401)
         origin = request.headers.get("origin")
-        if origin and origin not in {str(request.base_url).rstrip("/"), CLOUD_ORIGIN}:
+        base = str(request.base_url).rstrip("/")
+        # Codespaces rewrites the Origin to HTTP loopback while forwarding HTTPS.
+        codespaces_write = (
+            CLOUD_MODE and CLOUD_ORIGIN.endswith("-8000.app.github.dev")
+            and request.method in {"POST", "DELETE"}
+            and base == "https://localhost:8000"
+            and origin == "http://localhost:8000"
+            and request.headers.get("sec-fetch-site") == "same-origin"
+        )
+        if origin and origin not in {base, CLOUD_ORIGIN} and not codespaces_write:
             return JSONResponse({"detail": "Cross-origin requests denied"}, status_code=403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Cross-site requests denied"}, status_code=403)
