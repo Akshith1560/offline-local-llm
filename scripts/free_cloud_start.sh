@@ -15,7 +15,7 @@ export API_KEY="$(cat .free-cloud/api-key)"
 export CLOUD_MODE=1
 export CLOUD_ORIGIN="https://$CODESPACE_NAME-8000.$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"
 export HOST=127.0.0.1 PORT=8000 LLM_FRAMEWORK=ollama
-export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1
+export OLLAMA_HOST=http://127.0.0.1:11434 OLLAMA_NO_CLOUD=1
 export OLLAMA_MODEL=qwen2.5:1.5b EMBEDDING_MODEL=nomic-embed-text
 export OLLAMA_MODELS="$PWD/.free-cloud/models"
 export VECTOR_DB_PATH="$PWD/.free-cloud/vectors"

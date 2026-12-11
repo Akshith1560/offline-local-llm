@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 command -v ollama >/dev/null || { echo "Install Ollama using its official Linux installation instructions, then rerun."; exit 1; }
 python -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements.txt
-export OLLAMA_HOST=127.0.0.1:11434
+export OLLAMA_HOST=http://127.0.0.1:11434
 export OLLAMA_NO_CLOUD=1
 export OLLAMA_MODELS="$PWD/.free-cloud/models"
 mkdir -p "$OLLAMA_MODELS"
