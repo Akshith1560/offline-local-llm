@@ -150,7 +150,15 @@ $("composer").onsubmit = async event => {
     } finally { await reader.cancel().catch(() => {}); }
     if (sources.length) {
       const source=document.createElement("details");source.className="source";
-      const summary=document.createElement("summary");summary.textContent="View sources ("+sources.length+")";source.append(summary);const excerpts=document.createElement("div");source.append(excerpts);excerpts.textContent = sources.map((s,i) => "["+(i+1)+"] "+s.filename+" · chunk "+s.chunk+"\n"+s.text).join("\n");
+      const summary=document.createElement("summary");summary.textContent="View sources ("+sources.length+")";source.append(summary);const excerpts=document.createElement("div");source.append(excerpts);sources.forEach((citation, index) => {
+        const item = document.createElement("article");
+        const label = document.createElement("strong");
+        label.textContent = "[" + (index + 1) + "] " + citation.filename + " · excerpt " + (Number(citation.chunk) + 1);
+        const passage = document.createElement("p");
+        passage.textContent = citation.text;
+        item.append(label, passage);
+        excerpts.append(item);
+      });
       $("chat").append(source);
     }
     history.push({role:"user",content:prompt},{role:"assistant",content:output.textContent.slice(0,4096)}); history = history.slice(-60); saveHistory();
