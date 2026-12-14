@@ -1,6 +1,6 @@
 # Private AI Studio on Codespaces
 
-Use the development/free-cloud branch and keep port 8000 Private. Open the forwarded URL while signed into GitHub. Get the access key privately from .free-cloud/api-key and choose Connect. The app does not save the key.
+Use the development/studio-v1-rc branch and keep port 8000 Private. Open the forwarded URL while signed into GitHub. Get the access key privately from .free-cloud/api-key and choose Connect. The app does not save the key.
 
 Quick, Balanced and Detailed cap generation at 160, 512 and 1024 tokens. The selector lists installed chat models. Ollama keeps a used model warm for 15 minutes when memory permits. Document answers have expandable excerpts.
 

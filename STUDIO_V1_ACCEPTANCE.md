@@ -33,3 +33,38 @@ python scripts/free_cloud_benchmark.py qwen2.5:1.5b <installed-second-model> --r
 ```
 
 Use the exact name from the model selector. The benchmark prints model names and elapsed times. It reads the access key inside the Codespace.
+
+## 2026-12-14 UTC · Codex cloud RC evidence
+
+Release remains on hold. Tested on Linux CPU on development/studio-v1-rc based on 08770226a3. The following evidence applies to the isolated cloud checkout.
+
+| Gate | Evidence |
+|---|---|
+| 1 · Static checks | [VERIFIED-EXECUTION] Python compileall, Node syntax, seven individual bash syntax checks, devcontainer JSON and three Compose configurations exited 0. Both workflow files parsed. Ruff F and E9 on changed Python files printed `All checks passed!` |
+| 2 · Linux | [VERIFIED-EXECUTION] Python 3.11 reported `30 passed in 1.99s`. Includes configuration validation, forwarded POST and DELETE contract, existing 401/403 cases, candidate selection, SQLite archives and benchmark output. |
+| 3 · Docker | [VERIFIED-EXECUTION] Compose backend tests reported `30 passed in 2.86s`. Stock build failed with `CERTIFICATE_VERIFY_FAILED`. A temporary Dockerfile mounted the host CA for pip. Standard CI build remains unconfirmed. |
+| 4 · Browser | [VERIFIED-EXECUTION] Chromium at 1440×900 streamed, stopped, started a new chat, cycled themes, checked opt-in persistence and erase, and expanded citations. At 375×812 the drawer opened and closed without horizontal overflow. |
+| 5 · Recovery | [VERIFIED-EXECUTION] Exported a stopped Chroma copy, restored into a fresh directory, started a new process, listed both documents and retrieved AX-102 first. |
+| 6 · Dependencies | [INSPECTED-ONLY] Installed chromadb 1.5.9 and orjson 3.13.0 match the earlier report of eight advisories. [NOT RUN / BLOCKED] No new pip-audit result. Current applicability, count and fix status remain unconfirmed. |
+| 7 · Inference | [VERIFIED-EXECUTION] One Qwen model on Ollama CPU. The chat alias studio-chat and embedding name local-qwen share weights. [NOT RUN / BLOCKED] Second model, default model pair, cold timing, GPU and vLLM runtime. Registry download returned Forbidden. |
+| 8 · Release | [NOT RUN / BLOCKED] Actual Codespaces private port 8000, supervisor restart, backup command, stop/resume and automatic startup. GitHub Actions Ubuntu, Windows, Docker and real-inference results pending. |
+
+Observed browser and recovery output follows.
+
+```text
+Generation stopped.
+Completed locally · first chunk 1435 ms · total 5001 ms The gate for AX-102 is **blue**. [1]
+Studio browser checks passed
+Completed export .free-cloud/export/final.zip
+Completed restore .free-cloud/restored-final
+{"status":"ready","engines":{"ollama":{"online":true,"models":1}},"authentication_enabled":true,"network_policy":"local engine origins; enforce egress at OS/network layer"}['AX-101.txt', 'AX-102.txt']
+AX-102.txt The gate for AX-102 is blue. [1]
+```
+
+Three consecutive runs of `python scripts/free_cloud_benchmark.py studio-chat:latest --runs 3` used the loaded model. The first run overlapped Docker activity. These measurements do not establish performance on a Codespace.
+
+```jsonl
+{"model": "studio-chat:latest", "run": 1, "first_token_ms": 394, "total_ms": 19540}
+{"model": "studio-chat:latest", "run": 2, "first_token_ms": 504, "total_ms": 2448}
+{"model": "studio-chat:latest", "run": 3, "first_token_ms": 213, "total_ms": 1956}
+```

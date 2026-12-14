@@ -1,7 +1,7 @@
 name: Real local inference acceptance
 on:
   push:
-    branches: [development/free-cloud]
+    branches: [development/free-cloud, development/studio-v1-rc]
   workflow_dispatch:
 permissions:
   contents: read

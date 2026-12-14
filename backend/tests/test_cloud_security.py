@@ -1,0 +1,53 @@
+"""Startup configuration and documented cloud forwarding contract."""
+from pathlib import Path
+import runpy
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+
+BACKEND = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND))
+ORIGIN = "https://studio-8000.app.github.dev"
+
+
+def load(monkeypatch, origin=ORIGIN, key="x" * 32, mode="1"):
+    monkeypatch.setenv("CLOUD_MODE", mode)
+    monkeypatch.setenv("CLOUD_ORIGIN", origin)
+    monkeypatch.setenv("API_KEY", key)
+    return runpy.run_path(str(BACKEND / "app.py"))
+
+
+@pytest.mark.parametrize("key", ["", "x" * 31])
+def test_cloud_key_length(monkeypatch, key):
+    with pytest.raises(ValueError, match="at least 32"):
+        load(monkeypatch, key=key)
+
+
+@pytest.mark.parametrize("origin", ["http://studio.example", "https://*.example", "https://studio.example/path"])
+def test_exact_origin(monkeypatch, origin):
+    with pytest.raises(ValueError, match="one exact HTTPS origin"):
+        load(monkeypatch, origin)
+
+
+def test_origin_requires_cloud(monkeypatch):
+    with pytest.raises(ValueError, match="requires CLOUD_MODE"):
+        load(monkeypatch, mode="0")
+
+
+def test_forwarded_writes(monkeypatch):
+    settings = load(monkeypatch, ORIGIN + "/")
+    assert settings["CLOUD_ORIGIN"] == ORIGIN
+    app = settings["app"]
+
+    @app.api_route("/api/contract", methods=["POST", "DELETE"])
+    def contract():
+        return {"accepted": True}
+
+    client = TestClient(app, base_url="https://localhost:8000")
+    headers = {"X-API-Key": settings["KEY"], "Origin": "http://localhost:8000",
+               "Sec-Fetch-Site": "same-origin"}
+    for method in ("POST", "DELETE"):
+        response = client.request(method, "/api/contract", headers=headers)
+        assert response.status_code == 200
+        assert response.json() == {"accepted": True}

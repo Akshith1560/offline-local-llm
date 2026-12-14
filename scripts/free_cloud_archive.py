@@ -1,5 +1,6 @@
 """Export a completed vector snapshot, or restore it into a new directory."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -23,7 +24,7 @@ def verify(folder):
     db = folder / "chroma.sqlite3"
     if not db.is_file():
         raise ValueError("Missing vector database")
-    with sqlite3.connect(db.as_uri() + "?mode=ro", uri=True) as connection:
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as connection:
         if connection.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
             raise ValueError("SQLite integrity check failed")
 
@@ -36,7 +37,10 @@ def export(snapshot, destination):
     if any(path.is_symlink() for path in snapshot.rglob("*")):
         raise ValueError("Snapshot contains symlinks")
     verify(snapshot)
-    destination = destination.resolve()
+    destination = destination.absolute()
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("Export destination must be new")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     manifest = {path.relative_to(snapshot).as_posix(): digest(path) for path in files}
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         archive = Path(temp) / "snapshot.zip"
@@ -48,6 +52,9 @@ def export(snapshot, destination):
 
 
 def restore(archive, destination):
+    archive = Path(archive)
+    if not archive.is_file():
+        raise FileNotFoundError(f"Archive file not found: {archive}")
     destination = destination.absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Restore destination must be new")
@@ -56,6 +63,8 @@ def restore(archive, destination):
         names = {entry.filename for entry in entries}
         if len(entries) != len(names) or sum(e.file_size for e in entries) > MAX_BYTES:
             raise ValueError("Duplicate entries or archive size limit exceeded")
+        if MANIFEST not in names:
+            raise ValueError("Missing manifest.json")
         if zip_file.getinfo(MANIFEST).file_size > 1024**2:
             raise ValueError("Manifest too large")
         manifest = json.loads(zip_file.read(MANIFEST))

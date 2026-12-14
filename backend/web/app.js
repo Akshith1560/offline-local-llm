@@ -163,7 +163,14 @@ $("composer").onsubmit = async event => {
     }
     history.push({role:"user",content:prompt},{role:"assistant",content:output.textContent.slice(0,4096)}); history = history.slice(-60); saveHistory();
     status("Completed locally · first chunk " + (metrics.first_chunk_ms ?? "—") + " ms · total " + (metrics.elapsed_ms ?? "—") + " ms");
-  } catch (error) { output.textContent += "\n" + error.message; status("Response incomplete."); }
+  } catch (error) {
+    if (controller.signal.aborted && error?.name === "AbortError") {
+      status("Generation stopped.");
+    } else {
+      output.textContent += "\n" + error.message;
+      status("Response incomplete.");
+    }
+  }
   finally { busy = false; controller = null; $("send").disabled = false; $("stop").disabled = true; }
 };
 restoreHistory();

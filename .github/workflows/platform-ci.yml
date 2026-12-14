@@ -24,9 +24,11 @@ jobs:
       - run: docker compose -f docker/docker-compose.yml build backend
       - run: |
           docker compose -f docker/docker-compose.yml run --rm --no-deps backend python -m pytest backend/tests -q
-      - run: bash -n scripts/cloud_prepare.sh scripts/cloud_start.sh
       - run: docker compose -p private-ai-cloud -f docker/docker-compose.yml -f docker/compose.cloud.yml -f docker/compose.gpu.yml config --quiet
         env:
           API_KEY: ci-test-only-not-a-real-secret-1234567890
-      - run: bash -n scripts/free_cloud_bootstrap.sh scripts/free_cloud_launch.sh scripts/free_cloud_prepare.sh scripts/free_cloud_start.sh
+      - run: |
+          for script in scripts/cloud_*.sh scripts/free_cloud_*.sh; do
+            bash -n "$script" || exit 1
+          done
       - run: python -m json.tool .devcontainer/devcontainer.json > /dev/null
