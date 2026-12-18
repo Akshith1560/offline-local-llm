@@ -92,6 +92,7 @@ jobs:
               assert not any(d["id"]==doc["id"] for d in c.get("/api/documents").json()["documents"])
               print("PASS: document deletion")
           PY
+          python scripts/studio_browser_check.py
       - name: Clean up local inference engine
         if: always()
         run: docker rm -f local-test-engine || true

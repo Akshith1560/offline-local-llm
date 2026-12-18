@@ -1,5 +1,7 @@
 import hashlib
 import json
+import shutil
+import subprocess
 import sqlite3
 import sys
 import threading
@@ -108,3 +110,28 @@ def test_benchmark(tmp_path, monkeypatch, capsys):
     assert json.loads(result.out) == {
         "model": "tiny", "run": 1, "first_token_ms": 125, "total_ms": 500,
     }
+
+
+def test_archive_cli(snapshot, tmp_path):
+    """Exercise the actual entry point on both CI platforms in a disposable root."""
+    script = tmp_path / "scripts" / "free_cloud_archive.py"
+    script.parent.mkdir()
+    shutil.copyfile(archive.__file__, script)
+    output = tmp_path / "new folder" / "index.zip"
+    restored = tmp_path / "restored index"
+
+    def run(operation, source, target):
+        return subprocess.run(
+            [sys.executable, str(script), operation, str(source), str(target)],
+            cwd=tmp_path, capture_output=True, timeout=30,
+        )
+
+    for operation, source, target in [
+        ("export", snapshot, output), ("restore", output, restored),
+    ]:
+        result = run(operation, source, target)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.startswith(f"Completed {operation} ".encode())
+        assert run(operation, source, target).returncode != 0
+    assert (restored / "segment/data").read_bytes() == b"vector"
+    assert archive.digest(restored / "chroma.sqlite3") == archive.digest(snapshot / "chroma.sqlite3")

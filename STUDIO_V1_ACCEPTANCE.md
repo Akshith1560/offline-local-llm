@@ -68,3 +68,19 @@ Three consecutive runs of `python scripts/free_cloud_benchmark.py studio-chat:la
 {"model": "studio-chat:latest", "run": 2, "first_token_ms": 504, "total_ms": 2448}
 {"model": "studio-chat:latest", "run": 3, "first_token_ms": 213, "total_ms": 1956}
 ```
+
+## 2026-12-18 UTC · Follow-up to ce2b178
+
+[VERIFIED-EXECUTION] Linux Python 3.11 printed `31 passed in 3.46s`. Docker printed `31 passed in 2.75s` with the temporary BuildKit CA mount. The stock build again failed with CERTIFICATE_VERIFY_FAILED. Compileall, Node syntax, seven shell scripts, devcontainer JSON, Compose configurations, workflow shell syntax and Ruff F/E9 passed.
+
+The new archive test invokes the CLI in a disposable project with paths containing spaces. It checks both successful operations, overwrite refusal and recovered bytes. The existing Ubuntu and Windows matrix discovers it. The real-inference workflow now calls the full browser script after deleting its persistence fixture. The script uses the CI API_KEY or the existing local key file.
+
+[VERIFIED-EXECUTION] Chromium with Ollama and a fresh Chroma index exercised Stop, themes, retrieval, history and the mobile drawer. A prior substring check accepted an ambiguous answer. The revised check requires the quoted sentence, a first-source citation and exact history restoration. Citation position may vary. Other valid phrasings can still fail this strict quotation test. The run used one Qwen model under two names.
+
+```text
+Generation stopped.
+Completed locally · first chunk 1136 ms · total 3871 ms The exact sentence about AX-102 is: [1] The garden project AX-102 has a blue gate.
+Studio browser checks passed
+```
+
+[NOT RUN / BLOCKED] Hosted Actions including Windows, actual Codespaces, a second distinct model, GPU/vLLM and fresh dependency audit remain pending. Release remains on hold. For a checkout already at ce2b178 apply only the follow-up patch. For the original base use the two-commit series instead.
