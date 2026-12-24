@@ -51,3 +51,14 @@ def test_forwarded_writes(monkeypatch):
         response = client.request(method, "/api/contract", headers=headers)
         assert response.status_code == 200
         assert response.json() == {"accepted": True}
+
+
+def test_defense_in_depth_security_headers(monkeypatch):
+    mod = load(monkeypatch, origin="", key="", mode="0")
+    with TestClient(mod["app"]) as client:
+        res = client.get("/health")
+        assert res.status_code == 200
+        assert res.headers["x-content-type-options"] == "nosniff"
+        assert res.headers["x-frame-options"] == "DENY"
+        assert res.headers["referrer-policy"] == "no-referrer"
+        assert res.headers["cache-control"] == "no-store"
