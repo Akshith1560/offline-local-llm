@@ -8,16 +8,35 @@ from pathlib import PurePath
 
 import httpx
 
+
+class EmbeddingUnavailableError(RuntimeError):
+    """Raised when the configured local embedding model or service is unavailable."""
+
+
+def sanitize_filename(filename):
+    name = (filename or "").replace("\\", "/").split("/")[-1]
+    name = re.sub(r"[\x00-\x1f\x7f]+", "", name).strip()
+    if name in {"", ".", ".."}:
+        return "document"
+    return name[:200]
+
+
 def extract(filename, data):
-    suffix = PurePath(filename.lower()).suffix
+    suffix = PurePath(sanitize_filename(filename).lower()).suffix
     if suffix in {".txt", ".md"}:
-        return data.decode("utf-8")
+        return data.decode("utf-8-sig")
     if suffix == ".pdf":
         from pypdf import PdfReader
-        return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages)
+        try:
+            return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages)
+        except Exception as exc:
+            raise ValueError("Invalid or corrupted PDF document") from exc
     if suffix == ".docx":
         from docx import Document
-        return "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
+        try:
+            return "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
+        except Exception as exc:
+            raise ValueError("Invalid or corrupted DOCX document") from exc
     raise ValueError("Unsupported file")
 
 def chunks(text, size=900, overlap=100):
@@ -72,7 +91,7 @@ class Knowledge:
             tags.raise_for_status()
             names = {m["name"] for m in tags.json()["models"]}
             if self.model not in names and self.model + ":latest" not in names:
-                raise ValueError("Install the local embedding model before indexing")
+                raise EmbeddingUnavailableError("Install the local embedding model before indexing")
             vectors = []
             for offset in range(0, len(texts), 16):
                 response = client.post(self.origin + "/api/embed",
@@ -80,11 +99,11 @@ class Knowledge:
                 response.raise_for_status()
                 vectors.extend(response.json()["embeddings"])
             if len(vectors) != len(texts):
-                raise ValueError("Embedding count mismatch")
+                raise EmbeddingUnavailableError("Embedding count mismatch")
             return vectors
 
     def add(self, filename, data):
-        filename = filename.replace("\\", "/").split("/")[-1][:200]
+        filename = sanitize_filename(filename)
         parts = chunks(extract(filename, data))
         doc_id = str(uuid.uuid4())
         vectors = self.embed(parts)

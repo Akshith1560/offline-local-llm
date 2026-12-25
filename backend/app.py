@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from typing import Literal
 from pydantic import BaseModel, Field
-from services.knowledge import Knowledge
+from services.knowledge import EmbeddingUnavailableError, Knowledge
 
 os.environ["ANONYMIZED_TELEMETRY"] = "False"
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -128,6 +128,15 @@ async def models(engine):
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(503, "Local model engine unavailable")
 
+async def ollama_embedding_ready() -> bool:
+    try:
+        r = await app.state.http.get(OLLAMA + "/api/tags")
+        r.raise_for_status()
+        names = {m.get("name") for m in r.json().get("models", []) if isinstance(m, dict)}
+        return EMBED in names or (EMBED + ":latest") in names
+    except (httpx.HTTPError, ValueError, KeyError):
+        return False
+
 @app.get("/health")
 async def health():
     status = {}
@@ -137,8 +146,29 @@ async def health():
         except HTTPException:
             status[engine] = {"online": False, "models": 0}
     ready = any(x["online"] and x["models"] for x in status.values())
-    return {"status": "ready" if ready else "degraded", "engines": status,
-            "authentication_enabled": bool(KEY), "network_policy": "local engine origins; enforce egress at OS/network layer"}
+    embedding_ready = await ollama_embedding_ready()
+    vector_store_ready = False
+    indexed_documents = 0
+    if hasattr(app.state, "knowledge"):
+        try:
+            indexed_documents = len(await asyncio.to_thread(app.state.knowledge.list))
+            vector_store_ready = True
+        except Exception:
+            vector_store_ready = False
+    return {
+        "status": "ready" if ready else "degraded",
+        "engines": status,
+        "authentication_enabled": bool(KEY),
+        "network_policy": "local engine origins; enforce egress at OS/network layer",
+        "diagnostics": {
+            "cloud_mode": CLOUD_MODE,
+            "llm_framework": ENGINE,
+            "embedding_model": EMBED,
+            "embedding_ready": embedding_ready,
+            "vector_store_ready": vector_store_ready,
+            "indexed_documents": indexed_documents,
+        },
+    }
 
 @app.get("/api/models")
 async def list_models():
@@ -257,6 +287,8 @@ async def upload(file: UploadFile = File(...)):
             raise HTTPException(413, "Document exceeds 10 MiB")
         result = await asyncio.to_thread(app.state.knowledge.add, file.filename or "document", data)
         return {"success": True, "document_id": result}
+    except EmbeddingUnavailableError:
+        raise HTTPException(503, "Local embedding model unavailable")
     except ValueError:
         raise HTTPException(400, "Invalid, unsupported or empty document")
     except HTTPException:
