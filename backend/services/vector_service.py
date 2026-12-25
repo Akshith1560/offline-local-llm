@@ -1,88 +1,163 @@
 #!/usr/bin/env python3
 """
-Vector Database Service
+Vector Database Service (Local ChromaDB + Cloud Neon pgvector)
 """
-
 import logging
-from typing import List
 import os
+import uuid
+from typing import Any, Dict, List, Optional
+
+try:
+    from backend.config import settings
+except ImportError:
+    from config import settings  # type: ignore
 
 logger = logging.getLogger(__name__)
 
 
 class VectorService:
-    """
-    Service for vector database operations
-    """
-    
+    """Service for vector database operations"""
+
     def __init__(self, db_path: str = "./chroma_data"):
-        self.db_path = db_path
+        self.db_path = getattr(settings, "CHROMA_PERSIST_DIR", None) or db_path
+        self.is_cloud = bool(getattr(settings, "is_cloud", False))
         self.client = None
         self.collection = None
+        self.embed_client = None
         self._initialize_db()
-    
+
     def _initialize_db(self):
         """Initialize vector database"""
+        if self.is_cloud:
+            self._initialize_neon()
+            return
+
         try:
             import chromadb
-            
+
             os.makedirs(self.db_path, exist_ok=True)
             self.client = chromadb.PersistentClient(path=self.db_path)
             self.collection = self.client.get_or_create_collection(
                 name="documents",
-                metadata={"hnsw:space": "cosine"}
+                metadata={"hnsw:space": "cosine"},
             )
             logger.info(f"Vector DB initialized at {self.db_path}")
         except Exception as e:
-            logger.error(f"Failed to initialize vector DB: {str(e)}")
+            logger.error(f"Failed to initialize ChromaDB: {e}")
             raise
-    
-    def add_documents(self, documents: List[str], ids: List[str], metadata: List[dict] = None):
-        """Add documents to vector DB"""
-        try:
-            if metadata is None:
-                metadata = [{} for _ in documents]
-            
-            self.collection.add(
-                documents=documents,
-                ids=ids,
-                metadatas=metadata
-            )
-            logger.info(f"Added {len(documents)} documents to vector DB")
-        except Exception as e:
-            logger.error(f"Failed to add documents: {str(e)}")
-            raise
-    
-    def search(self, query: str, k: int = 3) -> List[str]:
-        """Search similar documents"""
-        try:
-            results = self.collection.query(
-                query_texts=[query],
-                n_results=k
-            )
-            return results["documents"][0] if results["documents"] else []
-        except Exception as e:
-            logger.error(f"Search failed: {str(e)}")
+
+    def _get_neon_conn(self, register_vec: bool = True):
+        import psycopg
+        from pgvector.psycopg import register_vector
+
+        db_url = getattr(settings, "NEON_DATABASE_URL", None)
+        if not db_url:
+            raise ValueError("NEON_DATABASE_URL is required when DEPLOYMENT_MODE=cloud")
+        conn = psycopg.connect(db_url, prepare_threshold=None)
+        if register_vec:
+            register_vector(conn)
+        return conn
+
+    def _initialize_neon(self):
+        """Initialize Neon pgvector extension and chunks table"""
+        from openai import OpenAI
+
+        api_key = getattr(settings, "CLOUD_API_KEY", None)
+        base_url = getattr(settings, "CLOUD_API_BASE_URL", None)
+        if not api_key:
+            raise ValueError("CLOUD_API_KEY is required when DEPLOYMENT_MODE=cloud")
+
+        self.embed_client = OpenAI(api_key=api_key, base_url=base_url)
+        dims = int(getattr(settings, "EMBEDDING_DIMENSIONS", 1536))
+
+        with self._get_neon_conn(register_vec=False) as conn:
+            with conn.cursor() as cur:
+                cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+                cur.execute(
+                    f"""
+                    CREATE TABLE IF NOT EXISTS document_chunks (
+                        id BIGSERIAL PRIMARY KEY,
+                        doc_id TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        embedding VECTOR({dims}),
+                        metadata JSONB DEFAULT '{{}}'::jsonb
+                    );
+                    """
+                )
+            conn.commit()
+        logger.info("Vector DB initialized in cloud mode (Neon pgvector)")
+
+    def _embed(self, texts: List[str]) -> List[List[float]]:
+        model = getattr(settings, "CLOUD_EMBEDDING_MODEL", "gemini-embedding-001")
+        dims = int(getattr(settings, "EMBEDDING_DIMENSIONS", 1536))
+        resp = self.embed_client.embeddings.create(
+            model=model,
+            input=texts,
+            dimensions=dims,
+        )
+        return [item.embedding for item in resp.data]
+
+    def add_documents(
+        self,
+        texts: List[str],
+        metadatas: Optional[List[Dict[str, Any]]] = None,
+        ids: Optional[List[str]] = None,
+    ) -> List[str]:
+        if not texts:
             return []
-    
-    def delete_document(self, doc_id: str):
-        """Delete a document"""
-        try:
-            self.collection.delete(ids=[doc_id])
-            logger.info(f"Deleted document: {doc_id}")
-        except Exception as e:
-            logger.error(f"Failed to delete document: {str(e)}")
-            raise
-    
-    def health_check(self) -> dict:
-        """Health check"""
-        try:
-            count = self.collection.count()
-            return {
-                "status": "online",
-                "document_count": count,
-                "path": self.db_path
+        doc_ids = ids or [str(uuid.uuid4()) for _ in texts]
+        metas = metadatas or [{} for _ in texts]
+
+        if not self.is_cloud:
+            self.collection.add(documents=texts, metadatas=metas, ids=doc_ids)
+            return doc_ids
+
+        from psycopg.types.json import Jsonb
+
+        vectors = self._embed(texts)
+        with self._get_neon_conn() as conn:
+            with conn.cursor() as cur:
+                for doc_id, text, vec, meta in zip(doc_ids, texts, vectors, metas):
+                    cur.execute(
+                        """
+                        INSERT INTO document_chunks (doc_id, content, embedding, metadata)
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (doc_id, text, vec, Jsonb(meta)),
+                    )
+            conn.commit()
+        return doc_ids
+
+    def query(self, query_text: str, n_results: int = 5) -> List[Dict[str, Any]]:
+        if not self.is_cloud:
+            res = self.collection.query(query_texts=[query_text], n_results=n_results)
+            docs = (res.get("documents") or [[]])[0]
+            metas = (res.get("metadatas") or [[]])[0]
+            dists = (res.get("distances") or [[]])[0]
+            return [
+                {"content": doc, "metadata": meta or {}, "score": float(dist)}
+                for doc, meta, dist in zip(docs, metas, dists)
+            ]
+
+        q_vec = self._embed([query_text])[0]
+        with self._get_neon_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT doc_id, content, metadata, (embedding <=> %s::vector) AS distance
+                    FROM document_chunks
+                    ORDER BY distance ASC
+                    LIMIT %s
+                    """,
+                    (q_vec, n_results),
+                )
+                rows = cur.fetchall()
+        return [
+            {
+                "doc_id": r[0],
+                "content": r[1],
+                "metadata": r[2] or {},
+                "score": float(r[3]),
             }
-        except Exception as e:
-            logger.error(f"Vector DB health check failed: {str(e)}")
-            return {"status": "offline", "error": str(e)}
+            for r in rows
+        ]
