@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
 """
 Vector Database Service (Local ChromaDB + Cloud Neon pgvector)
 """
+
 import logging
 import os
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 try:
     from backend.config import settings
@@ -13,6 +13,19 @@ except ImportError:
     from config import settings  # type: ignore
 
 logger = logging.getLogger(__name__)
+
+_MIN_EMBEDDING_DIMS = 1
+_MAX_EMBEDDING_DIMS = 16000
+
+
+def _validated_embedding_dims() -> int:
+    raw = getattr(settings, "EMBEDDING_DIMENSIONS", 1536)
+    dims = int(raw)
+    if dims < _MIN_EMBEDDING_DIMS or dims > _MAX_EMBEDDING_DIMS:
+        raise ValueError(
+            f"EMBEDDING_DIMENSIONS must be between {_MIN_EMBEDDING_DIMS} and {_MAX_EMBEDDING_DIMS}, got {dims}"
+        )
+    return dims
 
 
 class VectorService:
@@ -67,8 +80,8 @@ class VectorService:
         if not api_key:
             raise ValueError("CLOUD_API_KEY is required when DEPLOYMENT_MODE=cloud")
 
+        dims = _validated_embedding_dims()
         self.embed_client = OpenAI(api_key=api_key, base_url=base_url)
-        dims = int(getattr(settings, "EMBEDDING_DIMENSIONS", 1536))
 
         with self._get_neon_conn(register_vec=False) as conn:
             with conn.cursor() as cur:
@@ -87,9 +100,9 @@ class VectorService:
             conn.commit()
         logger.info("Vector DB initialized in cloud mode (Neon pgvector)")
 
-    def _embed(self, texts: List[str]) -> List[List[float]]:
+    def _embed(self, texts: list[str]) -> list[list[float]]:
         model = getattr(settings, "CLOUD_EMBEDDING_MODEL", "gemini-embedding-001")
-        dims = int(getattr(settings, "EMBEDDING_DIMENSIONS", 1536))
+        dims = _validated_embedding_dims()
         resp = self.embed_client.embeddings.create(
             model=model,
             input=texts,
@@ -99,14 +112,18 @@ class VectorService:
 
     def add_documents(
         self,
-        texts: List[str],
-        metadatas: Optional[List[Dict[str, Any]]] = None,
-        ids: Optional[List[str]] = None,
-    ) -> List[str]:
+        texts: list[str],
+        metadatas: list[dict[str, Any]] | None = None,
+        ids: list[str] | None = None,
+    ) -> list[str]:
         if not texts:
             return []
-        doc_ids = ids or [str(uuid.uuid4()) for _ in texts]
-        metas = metadatas or [{} for _ in texts]
+        doc_ids = ids if ids is not None else [str(uuid.uuid4()) for _ in texts]
+        metas = metadatas if metadatas is not None else [{} for _ in texts]
+        if len(doc_ids) != len(texts):
+            raise ValueError("ids length must match texts length")
+        if len(metas) != len(texts):
+            raise ValueError("metadatas length must match texts length")
 
         if not self.is_cloud:
             self.collection.add(documents=texts, metadatas=metas, ids=doc_ids)
@@ -117,7 +134,9 @@ class VectorService:
         vectors = self._embed(texts)
         with self._get_neon_conn() as conn:
             with conn.cursor() as cur:
-                for doc_id, text, vec, meta in zip(doc_ids, texts, vectors, metas):
+                for doc_id, text, vec, meta in zip(
+                    doc_ids, texts, vectors, metas, strict=True
+                ):
                     cur.execute(
                         """
                         INSERT INTO document_chunks (doc_id, content, embedding, metadata)
@@ -128,7 +147,9 @@ class VectorService:
             conn.commit()
         return doc_ids
 
-    def query(self, query_text: str, n_results: int = 5) -> List[Dict[str, Any]]:
+    def query(self, query_text: str, n_results: int = 5) -> list[dict[str, Any]]:
+        if n_results <= 0:
+            return []
         if not self.is_cloud:
             res = self.collection.query(query_texts=[query_text], n_results=n_results)
             docs = (res.get("documents") or [[]])[0]
@@ -140,18 +161,17 @@ class VectorService:
             ]
 
         q_vec = self._embed([query_text])[0]
-        with self._get_neon_conn() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT doc_id, content, metadata, (embedding <=> %s::vector) AS distance
-                    FROM document_chunks
-                    ORDER BY distance ASC
-                    LIMIT %s
-                    """,
-                    (q_vec, n_results),
-                )
-                rows = cur.fetchall()
+        with self._get_neon_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT doc_id, content, metadata, (embedding <=> %s::vector) AS distance
+                FROM document_chunks
+                ORDER BY distance ASC
+                LIMIT %s
+                """,
+                (q_vec, n_results),
+            )
+            rows = cur.fetchall()
         return [
             {
                 "doc_id": r[0],
