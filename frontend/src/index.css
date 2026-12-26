@@ -1,0 +1,72 @@
+/* NVIDIA design-system token variables (mapped from DESIGN.md front matter).
+   These back the Tailwind theme extensions in tailwind.config.js. */
+/* @nvidia:tokens:start */
+:root {
+  --nz-green: #76b900;
+  --nz-green-dark: #5a8d00;
+  --nz-ink: #000000;
+  --nz-canvas: #ffffff;
+  --nz-surface-dark: #000000;
+  --nz-surface-soft: #f7f7f7;
+  --nz-surface-elevated: #1a1a1a;
+  --nz-hairline: #cccccc;
+  --nz-hairline-strong: #5e5e5e;
+  --nz-body: #1a1a1a;
+  --nz-mute: #757575;
+  --nz-stone: #898989;
+  --nz-ash: #a7a7a7;
+  --nz-on-dark: #ffffff;
+  --nz-on-dark-mute: rgba(255, 255, 255, 0.7);
+  --nz-link-blue: #0046a4;
+  --nz-error: #e52020;
+  --nz-error-deep: #650b0b;
+  --nz-warning: #df6500;
+  --nz-warning-bright: #ef9100;
+  --nz-success-deep: #3f8500;
+  --nz-accent-yellow-pale: #feeeb2;
+  --nz-accent-purple: #952fc6;
+  --nz-accent-purple-deep: #4d1368;
+  --nz-accent-purple-pale: #f9d4ff;
+  --nz-accent-green-pale: #bff230;
+  --nz-radius-sm: 2px;
+  --nz-radius-none: 0;
+  --nz-section: 64px;
+}
+/* @nvidia:tokens:end */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  box-sizing: border-box;
+}
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  background-color: var(--nz-canvas);
+  color: var(--nz-ink);
+  font-family: Inter, Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--nz-link-blue);
+  text-decoration: underline;
+}
+
+a.button-link {
+  color: var(--nz-green);
+  text-decoration: none;
+  font-weight: 700;
+}
+a.button-link:hover {
+  text-decoration: underline;
+}
