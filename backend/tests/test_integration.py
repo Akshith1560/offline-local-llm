@@ -26,8 +26,16 @@ def running(tmp_path, monkeypatch):
         payload = json.loads(request.content)
         seen.append(payload)
         if request.url.path == "/api/chat":
-            incomplete = payload["messages"][-1]["content"] == "truncate"
-            lines = [{"message":{"content":"Local answer"},"done":False}]
+            user_content = payload["messages"][-1]["content"]
+            incomplete = user_content == "truncate"
+            answer = "Local answer [1]" if "provider-cites" in user_content else "Local answer"
+            if "provider-splits-citation" in user_content:
+                lines = [
+                    {"message":{"content":"Local answer ["},"done":False},
+                    {"message":{"content":"1]"},"done":False},
+                ]
+            else:
+                lines = [{"message":{"content":answer},"done":False}]
             if not incomplete:
                 lines.append({"done":True})
             return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
@@ -62,6 +70,55 @@ def test_chat_stream_history_and_errors(running):
     broken = client.post("/api/chat/stream", headers=headers,json={"message":"truncate"})
     assert json.loads(broken.text.splitlines()[-1])["type"] == "error"
     assert client.post("/api/chat", headers=headers,json={"message":"hello","model":"remote:cloud"}).status_code == 400
+
+def test_document_grounded_answers_keep_first_source_citation(running):
+    client, headers, seen, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("synthetic.txt", b"Synthetic source marker: AMBER-2641.", "text/plain")},
+    )
+    assert upload.status_code == 200
+
+    omitted = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"message": "What is the synthetic marker?", "use_documents": True},
+    )
+    assert omitted.status_code == 200
+    assert omitted.json()["response"] == "Local answer [1]"
+    assert omitted.json()["context_used"] is True
+    assert "Cite the first relevant excerpt with [1]" in seen[-1]["messages"][0]["content"]
+    assert "at the end of the answer" in seen[-1]["messages"][0]["content"]
+
+    supplied = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"message": "provider-cites", "use_documents": True},
+    )
+    assert supplied.status_code == 200
+    assert supplied.json()["response"] == "Local answer [1]"
+
+    streamed = client.post(
+        "/api/chat/stream",
+        headers=headers,
+        json={"message": "What is the synthetic marker?", "use_documents": True},
+    )
+    events = [json.loads(line) for line in streamed.text.splitlines()]
+    answer = "".join(event["text"] for event in events if event["type"] == "token")
+    assert answer == "Local answer [1]"
+    assert events[-1]["metrics"]["characters"] == len(answer)
+
+    split_stream = client.post(
+        "/api/chat/stream",
+        headers=headers,
+        json={"message": "provider-splits-citation", "use_documents": True},
+    )
+    split_events = [json.loads(line) for line in split_stream.text.splitlines()]
+    split_answer = "".join(
+        event["text"] for event in split_events if event["type"] == "token"
+    )
+    assert split_answer == "Local answer [1]"
 
 def test_persistent_document_lifecycle(running):
     client, headers, _, tmp = running
