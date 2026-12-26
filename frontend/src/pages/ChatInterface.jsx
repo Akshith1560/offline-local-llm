@@ -4,18 +4,48 @@ import Input from '../components/Input'
 import Button from '../components/Button'
 import Card from '../components/Card'
 
+const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '')
+
 export default function ChatInterface() {
   const [input, setInput] = React.useState('')
+  const [loading, setLoading] = React.useState(false)
   const [messages, setMessages] = React.useState([
     { role: 'assistant', text: 'Hello. I am running fully offline. How can I help?' },
   ])
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e.preventDefault()
-    if (!input.trim()) return
-    const next = [...messages, { role: 'user', text: input }]
+    const message = input.trim()
+    if (!message || loading) return
+
+    const next = [...messages, { role: 'user', text: message }]
+    const history = messages
+      .slice(1)
+      .map(({ role, text }) => ({ role, content: text }))
+      .slice(-12)
     setMessages(next)
     setInput('')
+    setLoading(true)
+
+    try {
+      const response = await fetch(`${API_URL}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, history }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.detail || `Request failed (${response.status})`)
+      }
+      setMessages([...next, {
+        role: 'assistant',
+        text: data.response || data.reply || JSON.stringify(data),
+      }])
+    } catch (error) {
+      setMessages([...next, { role: 'assistant', text: `Request failed: ${error.message}` }])
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -30,7 +60,7 @@ export default function ChatInterface() {
             <div className="border-b border-nvidia-hairline p-xl bg-nvidia-surface-soft text-nvidia-body text-[15px] leading-[1.67]">
               Conversation — local LLM backend (Ollama/vLLM)
             </div>
-            <div className="p-xl min-h-[300px] overflow-y-auto space-y-[16px]">
+            <div className="p-xl min-h-[300px] overflow-y-auto space-y-[16px]" aria-live="polite">
               {messages.map((m, i) => (
                 <div
                   key={i}
@@ -66,9 +96,10 @@ export default function ChatInterface() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Type a message…"
           className="flex-grow"
+          disabled={loading}
         />
-        <Button variant="primary" onClick={handleSend} className="px-[24px]">
-          Send
+        <Button variant="primary" onClick={handleSend} className="px-[24px]" disabled={loading}>
+          {loading ? 'Sending…' : 'Send'}
         </Button>
       </form>
     </div>

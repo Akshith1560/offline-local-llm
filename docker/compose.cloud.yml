@@ -1,0 +1,9 @@
+services:
+  backend:
+    environment:
+      CLOUD_MODE: "1"
+      CLOUD_ORIGIN: "${CLOUD_ORIGIN:-}"
+      API_KEY: "${API_KEY:?Set a strong API_KEY in .cloud.env}"
+    restart: unless-stopped
+  ollama:
+    restart: unless-stopped
