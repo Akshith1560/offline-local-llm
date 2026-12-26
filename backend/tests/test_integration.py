@@ -63,6 +63,29 @@ def test_chat_stream_history_and_errors(running):
     assert json.loads(broken.text.splitlines()[-1])["type"] == "error"
     assert client.post("/api/chat", headers=headers,json={"message":"hello","model":"remote:cloud"}).status_code == 400
 
+@pytest.mark.asyncio
+async def test_grounded_prompt_requires_trailing_first_source_citation(running):
+    client, headers, _, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": (
+            "fixture.txt",
+            b"The garden project AX-102 has a blue gate.",
+            "text/plain",
+        )},
+    )
+    assert upload.status_code == 200
+    req = platform.ChatRequest(
+        message="Quote only the exact sentence about AX-102 followed by its bracketed source number.",
+        use_documents=True,
+    )
+    _, _, messages, _ = await platform.prepare(req)
+    system = messages[0]["content"]
+    assert "Cite the first relevant excerpt with [1]" in system
+    assert "at the end of the answer" in system
+
+
 def test_persistent_document_lifecycle(running):
     client, headers, _, tmp = running
     upload = client.post("/api/documents/upload", headers=headers, files={"file":("fixture.txt",b"The test reference code is QUARTZ-5931.","text/plain")})
