@@ -21,12 +21,15 @@ def cloud_handler_env(monkeypatch):
             self.closed = False
             self.list_error = None
             self.create_error = None
+            self.close_error = None
             self.models = self
             self.chat = types.SimpleNamespace(completions=self)
             created.append(self)
 
         async def close(self):
             self.closed = True
+            if self.close_error is not None:
+                raise self.close_error
 
         async def list(self):
             if self.list_error is not None:
@@ -66,15 +69,28 @@ def cloud_handler_env(monkeypatch):
 
 
 @pytest.mark.parametrize("key", [None, "", "   "])
-def test_cloud_handler_requires_api_key_in_local_mode(
+def test_cloud_handler_is_blocked_in_local_mode_without_constructing_client(
     monkeypatch, cloud_handler_env, key
 ):
     module, created = cloud_handler_env
     monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", key)
 
-    with pytest.raises(ValueError, match="CLOUD_API_KEY"):
+    with pytest.raises(ValueError, match="DEPLOYMENT_MODE=local"):
         module.CloudLLMHandler()
+
+    assert created == []
+
+
+def test_llm_service_cannot_override_local_mode_to_cloud(
+    monkeypatch, cloud_handler_env
+):
+    _, created = cloud_handler_env
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "CLOUD_API_KEY", None)
+
+    with pytest.raises(ValueError, match="DEPLOYMENT_MODE=local"):
+        asyncio.run(LLMService.create(framework="cloud"))
 
     assert created == []
 
@@ -84,7 +100,7 @@ def test_llm_service_create_cloud_rejects_missing_key(
     monkeypatch, cloud_handler_env, key
 ):
     _, created = cloud_handler_env
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", key)
 
     with pytest.raises(ValueError, match="CLOUD_API_KEY"):
@@ -95,7 +111,7 @@ def test_llm_service_create_cloud_rejects_missing_key(
 
 def test_cloud_handler_passes_explicit_api_key(monkeypatch, cloud_handler_env):
     module, created = cloud_handler_env
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", "test-key-123")
 
     handler = module.CloudLLMHandler()
@@ -110,7 +126,7 @@ def test_cloud_health_check_redacts_credentials(
 ):
     module, created = cloud_handler_env
     secret = "plain-secret-key-98765"
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", secret)
 
     handler = module.CloudLLMHandler()
@@ -136,7 +152,7 @@ def test_cloud_generate_error_redacts_credentials(
 ):
     module, created = cloud_handler_env
     secret = "plain-secret-key-98765"
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", secret)
 
     handler = module.CloudLLMHandler()
@@ -192,7 +208,7 @@ def test_cloud_handler_adapter_shuts_down_real_handler(
     monkeypatch, cloud_handler_env
 ):
     module, created = cloud_handler_env
-    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "local")
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
     monkeypatch.setattr(settings, "CLOUD_API_KEY", "test-key-123")
 
     handler = module.CloudLLMHandler()
@@ -200,3 +216,33 @@ def test_cloud_handler_adapter_shuts_down_real_handler(
 
     assert handler.client is None
     assert created[0].closed is True
+
+
+def test_cloud_shutdown_redacts_provider_errors_and_releases_reference(
+    monkeypatch, cloud_handler_env, caplog
+):
+    module, created = cloud_handler_env
+    secret = "plain-secret-key-98765"
+    monkeypatch.setattr(settings, "DEPLOYMENT_MODE", "cloud")
+    monkeypatch.setattr(settings, "CLOUD_API_KEY", secret)
+    handler = module.CloudLLMHandler()
+    created[0].close_error = RuntimeError(f"close failed token={secret}")
+
+    with caplog.at_level("ERROR"), pytest.raises(RuntimeError) as excinfo:
+        asyncio.run(handler.shutdown())
+
+    assert handler.client is None
+    assert secret not in str(excinfo.value)
+    assert secret not in caplog.text
+    assert "REDACTED" in str(excinfo.value)
+
+
+def test_local_settings_need_no_cloud_credentials():
+    from backend.config import Settings
+
+    local = Settings(_env_file=None)
+
+    assert local.DEPLOYMENT_MODE == "local"
+    local.validate_mode()
+    assert local.CLOUD_API_KEY is None
+    assert local.NEON_DATABASE_URL is None

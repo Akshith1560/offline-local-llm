@@ -88,7 +88,12 @@ class LLMService:
     @staticmethod
     async def create(framework: Optional[str] = None) -> "LLMService":
         """Create LLM service using cloud handler when enabled, else local factory."""
-        use_cloud = getattr(settings, "is_cloud", False) or (framework == "cloud")
+        cloud_mode = getattr(settings, "is_cloud", False)
+        if framework == "cloud" and not cloud_mode:
+            raise ValueError(
+                "Cloud LLM is disabled when DEPLOYMENT_MODE=local"
+            )
+        use_cloud = cloud_mode
         if use_cloud:
             api_key = getattr(settings, "CLOUD_API_KEY", None)
             if not isinstance(api_key, str) or not api_key.strip():
