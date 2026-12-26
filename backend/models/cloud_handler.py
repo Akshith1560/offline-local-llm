@@ -24,6 +24,14 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def _ensure_cloud_mode() -> None:
+    if not getattr(settings, "is_cloud", False):
+        raise ValueError(
+            "Cloud LLM handler is disabled when DEPLOYMENT_MODE=local"
+        )
+    settings.validate_mode()
+
+
 def _required_api_key() -> str:
     api_key = getattr(settings, "CLOUD_API_KEY", None)
     if not isinstance(api_key, str) or not api_key.strip():
@@ -53,12 +61,13 @@ class CloudLLMHandler(_BaseLLMHandler):  # type: ignore[misc,valid-type]
     """OpenAI-compatible cloud LLM handler (Gemini, Groq, Together, etc.)."""
 
     def __init__(self, model: Optional[str] = None) -> None:
-        settings.validate_mode()
+        _ensure_cloud_mode()
         self.client: Optional[AsyncOpenAI] = None
         self.model: str = model or settings.DEFAULT_CLOUD_MODEL
         self._init_client()
 
     def _init_client(self) -> None:
+        _ensure_cloud_mode()
         if self.client is None:
             api_key = _required_api_key()
             try:
@@ -78,9 +87,12 @@ class CloudLLMHandler(_BaseLLMHandler):  # type: ignore[misc,valid-type]
             return
         close_fn = getattr(client, "close", None) or getattr(client, "aclose", None)
         if callable(close_fn):
-            result = close_fn()
-            if inspect.isawaitable(result):
-                await result
+            try:
+                result = close_fn()
+                if inspect.isawaitable(result):
+                    await result
+            except Exception as exc:
+                _raise_redacted(exc, "Failed to close cloud LLM client")
 
     async def generate(
         self,

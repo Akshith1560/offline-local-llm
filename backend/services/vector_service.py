@@ -23,7 +23,6 @@ logger = logging.getLogger(__name__)
 
 _MIN_EMBEDDING_DIMS = 1
 _MAX_EMBEDDING_DIMS = 16000
-_OFFLINE_ENV_FLAGS = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "CHROMA_OFFLINE")
 _ONNX_MODEL_FILES = (
     "config.json",
     "model.onnx",
@@ -34,17 +33,8 @@ _ONNX_MODEL_FILES = (
 )
 
 
-def _offline_mode_enabled() -> bool:
-    return any(
-        os.getenv(flag, "").strip().lower() in {"1", "true", "yes", "on"}
-        for flag in _OFFLINE_ENV_FLAGS
-    )
-
-
 def _ensure_default_embeddings_available() -> None:
-    """Refuse to let Chroma's default ONNX model download while offline."""
-    if not _offline_mode_enabled():
-        return
+    """Refuse to let Chroma's implicit ONNX model download from the network."""
     try:
         from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import (
             ONNXMiniLM_L6_V2,
@@ -138,24 +128,36 @@ class VectorService:
             raise
 
     def _get_neon_conn(self, register_vec: bool = True):
+        if not self.is_cloud:
+            raise RuntimeError("Neon pgvector is disabled when DEPLOYMENT_MODE=local")
+
         import psycopg
         from pgvector.psycopg import register_vector
 
         db_url = getattr(settings, "NEON_DATABASE_URL", None)
         if not db_url:
             raise ValueError("NEON_DATABASE_URL is required when DEPLOYMENT_MODE=cloud")
+        conn = None
         try:
             conn = psycopg.connect(db_url, prepare_threshold=None)
             if register_vec:
                 register_vector(conn)
             return conn
         except Exception as exc:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    logger.warning("Failed to close vector DB connection after setup failure")
             raise _redacted_exception(
                 exc, "Failed to connect to vector database"
             ) from None
 
     def _initialize_neon(self):
         """Initialize Neon pgvector extension and chunks table"""
+        if not self.is_cloud:
+            raise RuntimeError("Neon pgvector is disabled when DEPLOYMENT_MODE=local")
+
         from openai import OpenAI
 
         api_key = getattr(settings, "CLOUD_API_KEY", None)
@@ -183,12 +185,34 @@ class VectorService:
                     )
                 conn.commit()
         except Exception as exc:
+            try:
+                self.close()
+            except Exception:
+                pass
             raise _redacted_exception(
                 exc, "Failed to initialize vector database"
             ) from None
         logger.info("Vector DB initialized in cloud mode (Neon pgvector)")
 
+    def close(self) -> None:
+        """Close optional database and embedding clients, even if one close fails."""
+        clients = (self.embed_client, self.client)
+        self.embed_client = None
+        self.client = None
+        errors = []
+        for client in clients:
+            close_fn = getattr(client, "close", None) if client is not None else None
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception as exc:
+                    errors.append(exc)
+        if errors:
+            raise _redacted_exception(errors[0], "Failed to close vector database client")
+
     def _embed(self, texts: list[str]) -> list[list[float]]:
+        if not self.is_cloud:
+            raise RuntimeError("Cloud embeddings are disabled when DEPLOYMENT_MODE=local")
         model = getattr(settings, "CLOUD_EMBEDDING_MODEL", "gemini-embedding-001")
         dims = _validated_embedding_dims()
         resp = self.embed_client.embeddings.create(
