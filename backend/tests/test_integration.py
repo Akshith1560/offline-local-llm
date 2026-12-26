@@ -1,4 +1,5 @@
 """API integration with simulated model engines and real persistent Chroma."""
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -63,8 +64,7 @@ def test_chat_stream_history_and_errors(running):
     assert json.loads(broken.text.splitlines()[-1])["type"] == "error"
     assert client.post("/api/chat", headers=headers,json={"message":"hello","model":"remote:cloud"}).status_code == 400
 
-@pytest.mark.asyncio
-async def test_grounded_prompt_requires_trailing_first_source_citation(running):
+def test_grounded_prompt_requires_trailing_first_source_citation(running):
     client, headers, _, _ = running
     upload = client.post(
         "/api/documents/upload",
@@ -80,7 +80,7 @@ async def test_grounded_prompt_requires_trailing_first_source_citation(running):
         message="Quote only the exact sentence about AX-102 followed by its bracketed source number.",
         use_documents=True,
     )
-    _, _, messages, _ = await platform.prepare(req)
+    _, _, messages, _ = asyncio.run(platform.prepare(req))
     system = messages[0]["content"]
     assert "Cite the first relevant excerpt with [1]" in system
     assert "at the end of the answer" in system
