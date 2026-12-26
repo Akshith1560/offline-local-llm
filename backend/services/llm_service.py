@@ -3,6 +3,7 @@
 LLM Service - High-level LLM operations (supports local Ollama/vLLM and cloud mode)
 """
 from typing import Any, AsyncGenerator, Dict, List, Optional
+import inspect
 import logging
 
 try:
@@ -67,10 +68,12 @@ class _CloudHandlerAdapter:
         return await self._handler.health_check()
 
     async def shutdown(self) -> None:
-        close_fn = getattr(self._handler, "close", None)
-        if callable(close_fn):
-            result = close_fn()
-            if hasattr(result, "__await__"):
+        shutdown_fn = getattr(self._handler, "shutdown", None)
+        if not callable(shutdown_fn):
+            shutdown_fn = getattr(self._handler, "close", None)
+        if callable(shutdown_fn):
+            result = shutdown_fn()
+            if inspect.isawaitable(result):
                 await result
 
 
@@ -87,6 +90,11 @@ class LLMService:
         """Create LLM service using cloud handler when enabled, else local factory."""
         use_cloud = getattr(settings, "is_cloud", False) or (framework == "cloud")
         if use_cloud:
+            api_key = getattr(settings, "CLOUD_API_KEY", None)
+            if not isinstance(api_key, str) or not api_key.strip():
+                raise ValueError(
+                    "CLOUD_API_KEY is required when cloud LLM is enabled"
+                )
             try:
                 from backend.models.cloud_handler import CloudLLMHandler
             except ImportError:
