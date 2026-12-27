@@ -84,3 +84,28 @@ Studio browser checks passed
 ```
 
 [NOT RUN / BLOCKED] Hosted Actions including Windows, actual Codespaces, a second distinct model, GPU/vLLM and fresh dependency audit remain pending. Release remains on hold. For a checkout already at ce2b178 apply only the follow-up patch. For the original base use the two-commit series instead.
+
+---
+
+## 2026-12-27 UTC · hardening/v80-studio-v1-acceptance-and-audit (worktree off origin/main 64a71d4)
+
+Executed P0 acceptance + audit on a clean linked worktree created from freshly fetched `origin/main` (commit `64a71d4`, branch `hardening/v80-studio-v1-acceptance-and-audit`, tracking origin/main). Remote `development/studio-v1-rc` confirmed at `08770226a35737dc7210ae78a79042d532145f73` (not checked out, per instructions). All commands run in the worktree at `C:\Users\panen\Projects\offline-local-llm-wt`; Python 3.13.1, network available for PyPI/pip-audit only (no paid services, no cloud writes, $0).
+
+| Gate | Command | Result | Evidence tag |
+|---|---|---|---|
+| Backend integration tests | `python -m pytest backend/tests/test_integration.py -v` | **8 passed** | `[VERIFIED-EXECUTION]` |
+| Full backend suite | `python -m pytest backend/tests -q` (from repo root) | **64 passed** | `[VERIFIED-EXECUTION]` |
+| Frontend lint | `npx eslint src` | exit 0, no findings | `[VERIFIED-EXECUTION]` |
+| Frontend unit tests | `CI=true npm test` | **2 suites / 6 passed** | `[VERIFIED-EXECUTION]` |
+| Frontend production build | `npm run build` | compiled successfully (49.61 kB JS, 3.74 kB CSS) | `[VERIFIED-EXECUTION]` |
+| Dependency audit | `python -m pip_audit -r backend/requirements.txt` | **13 known vulnerabilities in 2 packages**, exit 1 | `[VERIFIED-EXECUTION]` |
+
+pip-audit findings (no fix versions reported; recorded, not remediated by version bump):
+- `chromadb 1.5.9`: PYSEC-2026-311, PYSEC-2026-3813, PYSEC-2026-3814, PYSEC-2026-3815
+- `orjson 3.13.0`: PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406
+
+These match the eight advisories previously carried as unconfirmed; they are now confirmed by a live `pip-audit` run. Because `Fix Versions` is empty for every entry, no direct version bump is available from the index; they remain tracked open findings rather than being silently suppressed.
+
+Branch inspected: `development/studio-v1-rc` exists only on `origin` at `08770226a3` (per HANDOFF); not merged, not tagged, no force-push.
+
+Backend `app.py` reviewed: local-only engine-origin enforcement, API-key HMAC comparison, cross-origin/cross-site denial, security headers (Cache-Control no-store, X-Content-Type-Options, X-Frame-Options DENY, Referrer-Policy, CSP), 10 MiB upload cap, document lifecycle with Chroma, citation grounding. No code defect found; no test fix required. Legacy `README.md` and `docs/API.md` left unchanged.
