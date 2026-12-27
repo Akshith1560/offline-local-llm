@@ -65,3 +65,29 @@ Studio browser checks passed
 ```
 
 [NOT RUN / BLOCKED] Hosted Actions including Windows, actual Codespaces, a second distinct model, GPU/vLLM and fresh dependency audit remain pending. Release remains on hold. For a checkout already at ce2b178 apply only the follow-up patch. For the original base use the two-commit series instead.
+
+---
+
+## 2026-12-27 UTC · hardening/v80-studio-v1-acceptance-and-audit (this session)
+
+Created clean linked git worktree off freshly fetched `origin/main` (`64a71d4`) at `C:\Users\panen\Projects\offline-local-llm-wt`, branch `hardening/v80-studio-v1-acceptance-and-audit` tracking origin/main. No merge to main, no force-push, no tag. `$0` throughout (no paid services, no cloud writes).
+
+Inspected:
+- `backend/app.py` — local-only engine-origin enforcement, API-key HMAC compare, cross-origin/cross-site denial, security headers, 10 MiB upload cap, Chroma document lifecycle, citation grounding. Reviewed, no code defect.
+- `backend/tests/test_integration.py` — **8 passed** (citation grounding, stream duplication, auth/host/models, persistent document lifecycle).
+- Active branches: `development/studio-v1-rc` confirmed only on `origin` at `08770226a35737dc7210ae78a79042d532145f73` (not checked out). Current branch: `hardening/v80-studio-v1-acceptance-and-audit`.
+
+Verification results (all `[VERIFIED-EXECUTION]`, Python 3.13.1):
+- `python -m pytest backend/tests/test_integration.py -v` → 8 passed
+- `python -m pytest backend/tests -q` (repo root) → 64 passed
+- `npx eslint src` → exit 0
+- `CI=true npm test` (frontend) → 2 suites / 6 passed
+- `npm run build` (frontend) → compiled successfully
+- `python -m pip_audit -r backend/requirements.txt` → **13 known vulnerabilities in 2 packages**, exit 1:
+  - chromadb 1.5.9: PYSEC-2026-311, PYSEC-2026-3813/3814/3815
+  - orjson 3.13.0: PYSEC-2026-4403/4404/4405/4406
+  - No fix versions reported; tracked open, not suppressed.
+
+No verified backend/test code issue found requiring a fix. Legacy `README.md`, `docs/API.md`, and the original offline edition preserved unchanged.
+
+Updated `STUDIO_V1_ACCEPTANCE.md` with this evidence; committing reviewed files on `hardening/v80-studio-v1-acceptance-and-audit` and opening a PR against main (no merge).
