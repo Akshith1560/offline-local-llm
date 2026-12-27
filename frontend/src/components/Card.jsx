@@ -1,6 +1,7 @@
 // NVIDIA card vocabulary: canvas surface, 1px hairline border, 2px radius, no shadow,
 // signature green corner-square motif. Padding: product/resource 24px, feature 32px.
-import CornerSquare from './CornerSquare'
+// Supports optional rowSpan/colSpan for the bento feature grid.
+import CornerSquare from './CornerSquare';
 
 export default function Card({
   type = 'feature',
@@ -11,12 +12,17 @@ export default function Card({
   action,
   className = '',
   children,
+  rowSpan,
+  colSpan,
 }) {
-  const pad = type === 'feature' ? 'p-xxl' : 'p-xl' // feature 32px, product/resource 24px
+  const pad = type === 'feature' ? 'p-xxl' : 'p-xl'; // feature 32px, product/resource 24px
+  const span =
+    (rowSpan ? `row-span-${rowSpan}` : '') +
+    (colSpan ? ` col-span-${colSpan}` : '');
 
   return (
     <div
-      className={`relative bg-nvidia-canvas text-nvidia-ink border border-nvidia-hairline rounded-sm ${pad} ${className}`}
+      className={`relative bg-nvidia-canvas text-nvidia-ink border border-nvidia-hairline rounded-sm ${pad} ${span} ${className}`}
     >
       <CornerSquare className="absolute left-0 top-0" />
       {badge && (
@@ -38,5 +44,5 @@ export default function Card({
       {children}
       {action && <div className="mt-[8px]">{action}</div>}
     </div>
-  )
+  );
 }

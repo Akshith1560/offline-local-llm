@@ -1,57 +1,59 @@
-// README-described chat page, restyled with NVIDIA tokens (cards, inputs, buttons).
-import React from 'react'
-import Input from '../components/Input'
-import Button from '../components/Button'
-import Card from '../components/Card'
+// Chat page: local LLM conversation with message bubbles, model card, and send form.
+// Functionality and offline-local-llm copy preserved; restyled with NVIDIA tokens.
+import React from 'react';
+import Input from '../components/Input';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import CornerSquare from '../components/CornerSquare';
 
-const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '')
+const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
 
 export default function ChatInterface() {
-  const [input, setInput] = React.useState('')
-  const [loading, setLoading] = React.useState(false)
+  const [input, setInput] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
   const [messages, setMessages] = React.useState([
     { role: 'assistant', text: 'Hello. I am running fully offline. How can I help?' },
-  ])
+  ]);
 
   const handleSend = async (e) => {
-    e.preventDefault()
-    const message = input.trim()
-    if (!message || loading) return
+    e.preventDefault();
+    const message = input.trim();
+    if (!message || loading) return;
 
-    const next = [...messages, { role: 'user', text: message }]
+    const next = [...messages, { role: 'user', text: message }];
     const history = messages
       .slice(1)
       .map(({ role, text }) => ({ role, content: text }))
-      .slice(-12)
-    setMessages(next)
-    setInput('')
-    setLoading(true)
+      .slice(-12);
+    setMessages(next);
+    setInput('');
+    setLoading(true);
 
     try {
       const response = await fetch(`${API_URL}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message, history }),
-      })
-      const data = await response.json()
+      });
+      const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.detail || `Request failed (${response.status})`)
+        throw new Error(data.detail || `Request failed (${response.status})`);
       }
       setMessages([...next, {
         role: 'assistant',
         text: data.response || data.reply || JSON.stringify(data),
-      }])
+      }]);
     } catch (error) {
-      setMessages([...next, { role: 'assistant', text: `Request failed: ${error.message}` }])
+      setMessages([...next, { role: 'assistant', text: `Request failed: ${error.message}` }]);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-[24px] py-section">
-      <div className="flex items-center gap-[12px] mb-section">
-        <span className="w-[12px] h-[12px] bg-nvidia-green rounded-none"></span>
+    <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
+      <div className="flex items-center gap-[12px] mb-[24px]">
+        <CornerSquare className="mr-[8px]" />
         <h2 className="text-[20px] font-bold leading-[1.25]">Chat</h2>
       </div>
       <div className="grid lg:grid-cols-12 gap-xl">
@@ -103,5 +105,5 @@ export default function ChatInterface() {
         </Button>
       </form>
     </div>
-  )
+  );
 }

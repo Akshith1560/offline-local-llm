@@ -1,11 +1,12 @@
 // App shell with client-side page switching (no external router — keeps the build dependency-free).
-import React from 'react'
-import Layout from './components/Layout'
-import Home from './pages/Home'
-import ChatInterface from './pages/ChatInterface'
-import DocumentUpload from './pages/DocumentUpload'
-import ModelSelector from './pages/ModelSelector'
-import Settings from './pages/Settings'
+// In-app sub-nav strip sits above the page content; dark-canvas chrome (header/footer) lives in Layout.
+import React from 'react';
+import Layout from './components/Layout';
+import Home from './pages/Home';
+import ChatInterface from './pages/ChatInterface';
+import DocumentUpload from './pages/DocumentUpload';
+import ModelSelector from './pages/ModelSelector';
+import Settings from './pages/Settings';
 
 const PAGES = {
   home: Home,
@@ -13,42 +14,64 @@ const PAGES = {
   documents: DocumentUpload,
   models: ModelSelector,
   settings: Settings,
-}
+};
+
+const PAGE_LABELS = {
+  home: 'Home',
+  chat: 'Chat',
+  documents: 'Documents',
+  models: 'Models',
+  settings: 'Settings',
+};
 
 export default function App() {
-  const [page, setPage] = React.useState('home')
+  const [page, setPage] = React.useState('home');
 
-  const go = (name) => setPage((name in PAGES ? name : 'home'))
-  const Page = PAGES[page] || Home
+  const go = (name) => setPage((name in PAGES ? name : 'home'));
+  const Page = PAGES[page] || Home;
 
   return (
     <Layout>
-      <nav className="max-w-[1280px] mx-auto px-[24px] py-[24px] border-b border-nvidia-hairline flex flex-wrap gap-[16px] items-center">
-        <button
-          type="button"
-          onClick={() => go('home')}
-          className="bg-transparent border-0 cursor-pointer text-[16px] font-bold leading-[1.5] text-nvidia-ink"
-        >
-          Offline Local LLM
-        </button>
-        {['home', 'chat', 'documents', 'models', 'settings'].map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-current={page === key ? 'page' : undefined}
-            onClick={() => go(key)}
-            className={`bg-transparent border-0 cursor-pointer text-[15px] leading-[1.67] ${
-              page === key ? 'text-nvidia-green font-bold underline' : 'text-nvidia-body hover:text-nvidia-green'
-            }`}
-          >
-            {key.charAt(0).toUpperCase() + key.slice(1)}
-          </button>
-        ))}
-        <span className="ml-auto text-[12px] font-bold leading-[1.25] uppercase text-nvidia-mute">
-          offline edition
-        </span>
+      {/* In-app sub-nav strip: page switching, surface-soft, body-strong, green active pill. */}
+      <nav className="bg-nvidia-surface-soft text-nvidia-ink border-b border-nvidia-hairline h-[56px]">
+        <div className="max-w-[1280px] mx-auto px-[24px] h-full flex items-center justify-between">
+          <div className="flex items-center gap-[12px] shrink-0">
+            <button
+              type="button"
+              onClick={() => go('home')}
+              className="bg-transparent border-0 cursor-pointer flex items-center gap-[8px] text-[16px] font-bold leading-[1.5] text-nvidia-ink hover:text-nvidia-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green rounded-sm px-[4px] py-[2px]"
+            >
+              Offline Local LLM
+            </button>
+          </div>
+          <div className="flex items-center gap-[2px] shrink-0">
+            {['home', 'chat', 'documents', 'models', 'settings'].map((key) => {
+              const active = page === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => go(key)}
+                  className={`text-[15px] leading-[1.67] rounded-sm px-[18px] py-[10px] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green ${
+                    active
+                      ? 'bg-nvidia-green text-nvidia-ink'
+                      : 'text-nvidia-body hover:bg-nvidia-surface-soft hover:text-nvidia-green'
+                  }`}
+                >
+                  {PAGE_LABELS[key]}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-[12px] font-bold leading-[1.25] uppercase text-nvidia-mute shrink-0">
+            offline edition
+          </span>
+        </div>
       </nav>
-      <Page go={go} />
+      <main className="flex-grow">
+        <Page go={go} />
+      </main>
     </Layout>
-  )
+  );
 }

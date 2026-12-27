@@ -9,7 +9,7 @@ export default function Layout({ children }) {
     <div className="min-h-screen flex flex-col bg-nvidia-canvas text-nvidia-ink">
       <UtilityBar />
       <PrimaryNav />
-      <main className="flex-grow">{children}</main>
+      {children}
       <Footer />
     </div>
   )

@@ -1,21 +1,27 @@
-// Hero (dark canvas chapter) + body section of feature/product cards + stat callout.
-import Card from '../components/Card'
-import Button from '../components/Button'
+// Home: dark-canvas hero chapter (full-bleed, single green accent, corner-square motif),
+// bento feature grid, and stat callout. Copy and offline-local-llm branding preserved.
+import Card from '../components/Card';
+import Button from '../components/Button';
+import CornerSquare from '../components/CornerSquare';
 
 export default function Home() {
   return (
-    <div className="space-y-section">
+    <div className="space-y-[0px]">
       {/* Dark-canvas hero chapter */}
-      <section className="bg-nvidia-surface-dark text-nvidia-on-dark p-[80px] px-[48px] rounded-none relative overflow-hidden">
-        <div className="max-w-[1280px] mx-auto">
-          <div className="inline-flex items-center gap-[8px] mb-[24px] text-[14px] font-bold leading-[1.43] uppercase">
-            <span className="w-[12px] h-[12px] bg-nvidia-green rounded-none"></span>
+      <section className="bg-nvidia-surface-dark text-nvidia-on-dark relative overflow-hidden">
+        <div className="max-w-[1280px] mx-auto px-[48px] py-[80px] relative z-[10]">
+          {/* Decorative sharp geometry: green accent rule + corner square motif (no photographic assets). */}
+          <div className="absolute left-0 top-0 w-[1px] h-full bg-white/5" aria-hidden="true" />
+          <div className="absolute left-0 top-[80px] w-[48px] h-[1px] bg-nvidia-green" aria-hidden="true" />
+
+          <div className="inline-flex items-center gap-[8px] mb-[32px] text-[14px] font-bold leading-[1.43] uppercase">
+            <CornerSquare className="mr-[8px]" />
             Offline AI assistant
           </div>
           <h1 className="text-[48px] font-bold leading-[1.25] mb-[24px] max-w-[480px]">
             Run LLMs entirely offline
           </h1>
-          <p className="text-[22px] font-normal leading-[1.75] mb-[32px] max-w-[480px] text-nvidia-on-dark-mute">
+          <p className="text-[22px] font-normal leading-[1.75] mb-[40px] max-w-[480px] text-nvidia-on-dark-mute">
             Secure, private AI-based assistance with no internet connectivity. Ollama and vLLM
             backends, ChromaDB vector knowledge base, local document Q&A.
           </p>
@@ -26,20 +32,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Body canvas section: feature cards */}
+      {/* Body canvas section: bento feature grid */}
       <section className="bg-nvidia-canvas">
-        <div className="max-w-[1280px] mx-auto px-[24px] py-section">
-          <div className="flex items-center gap-[12px] mb-section">
-            <span className="w-[12px] h-[12px] bg-nvidia-green rounded-none"></span>
+        <div className="max-w-[1280px] mx-auto px-[24px]">
+          <div className="flex items-center gap-[12px] mb-[24px]">
+            <CornerSquare className="mr-[8px]" />
             <h2 className="text-[20px] font-bold leading-[1.25]">Capabilities</h2>
           </div>
-          <div className="grid gap-xl md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="bento-grid">
             <Card
               type="feature"
               badge="LOCAL"
               title="Dual LLM Support"
               description="Ollama and vLLM frameworks run fully on local hardware."
               thumbnail="LLM"
+              rowSpan={2}
+              colSpan={2}
             />
             <Card
               type="feature"
@@ -68,7 +76,7 @@ export default function Home() {
 
       {/* Stat callout */}
       <section className="bg-nvidia-surface-soft">
-        <div className="max-w-[1280px] mx-auto px-[24px] py-[32px]">
+        <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
           <Card
             type="callout"
             className="p-xxl text-center border-nvidia-hairline"
@@ -78,5 +86,5 @@ export default function Home() {
         </div>
       </section>
     </div>
-  )
+  );
 }
