@@ -26,13 +26,17 @@ def running(tmp_path, monkeypatch):
             return httpx.Response(200, json={"data":[{"id":"local-vllm"}]})
         payload = json.loads(request.content)
         seen.append(payload)
+        messages = payload.get("messages", [])
+        user_content = messages[-1]["content"] if messages else ""
         if request.url.path == "/api/chat":
-            incomplete = payload["messages"][-1]["content"] == "truncate"
-            lines = [{"message":{"content":"Local answer"},"done":False}]
+            incomplete = user_content == "truncate"
+            content = "Local answer [1]" if "provider-cites" in user_content else "Local answer"
+            lines = [{"message":{"content":content},"done":False}]
             if not incomplete:
                 lines.append({"done":True})
             return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
-        return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"vLLM answer"}}]}\n\ndata: [DONE]\n\n')
+        stream_text = "vLLM answer [1]" if "provider-cites" in user_content else "vLLM answer"
+        return httpx.Response(200, text="data: " + json.dumps({"choices":[{"delta":{"content":stream_text}}]}) + "\n\ndata: [DONE]\n\n")
     with TestClient(platform.app) as client:
         original = platform.app.state.http
         fake = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -84,6 +88,83 @@ def test_grounded_prompt_requires_trailing_first_source_citation(running):
     system = messages[0]["content"]
     assert "Cite the first relevant excerpt with [1]" in system
     assert "at the end of the answer" in system
+
+
+def test_chat_appends_citation_when_model_omits(running):
+    client, headers, _, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("synthetic.txt", b"Synthetic source marker: AMBER-2641.", "text/plain")},
+    )
+    assert upload.status_code == 200
+    response = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"message": "What is the synthetic marker?", "use_documents": True},
+    )
+    assert response.status_code == 200
+    assert response.json()["response"] == "Local answer [1]"
+    assert response.json()["context_used"] is True
+
+
+def test_chat_does_not_duplicate_citation_when_present(running):
+    client, headers, _, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("synthetic.txt", b"Synthetic source marker: AMBER-2641.", "text/plain")},
+    )
+    assert upload.status_code == 200
+    response = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"message": "provider-cites", "use_documents": True},
+    )
+    assert response.status_code == 200
+    assert response.json()["response"] == "Local answer [1]"
+
+
+def test_stream_appends_citation_when_model_omits(running):
+    client, headers, _, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("synthetic.txt", b"Synthetic source marker: AMBER-2641.", "text/plain")},
+    )
+    assert upload.status_code == 200
+    streamed = client.post(
+        "/api/chat/stream",
+        headers=headers,
+        json={"message": "What is the synthetic marker?", "use_documents": True},
+    )
+    assert streamed.status_code == 200
+    events = [json.loads(line) for line in streamed.text.splitlines()]
+    tokens = "".join(event["text"] for event in events if event["type"] == "token")
+    assert tokens == "Local answer [1]"
+    done = [event for event in events if event["type"] == "done"][0]
+    assert done["metrics"]["characters"] == len(tokens)
+
+
+def test_stream_does_not_duplicate_citation_when_present(running):
+    client, headers, _, _ = running
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("synthetic.txt", b"Synthetic source marker: AMBER-2641.", "text/plain")},
+    )
+    assert upload.status_code == 200
+    streamed = client.post(
+        "/api/chat/stream",
+        headers=headers,
+        json={"message": "provider-cites", "use_documents": True},
+    )
+    assert streamed.status_code == 200
+    events = [json.loads(line) for line in streamed.text.splitlines()]
+    tokens = "".join(event["text"] for event in events if event["type"] == "token")
+    assert tokens == "Local answer [1]"
+    done = [event for event in events if event["type"] == "done"][0]
+    assert done["metrics"]["characters"] == len(tokens)
 
 
 def test_persistent_document_lifecycle(running):

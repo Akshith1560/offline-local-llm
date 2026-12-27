@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -228,6 +229,9 @@ async def chat(req: ChatRequest):
     engine, model, messages, sources = await prepare(req)
     start = time.perf_counter()
     response = "".join([c async for c in generate(req, engine, model, messages)])
+    if sources and response and re.search(r'\[[1-9]\d*\]', response) is None:
+        suffix = "[1]" if response.endswith((" ", "\t", "\n")) else " [1]"
+        response = response + suffix
     return {"response": response, "model": model, "engine": engine, "context_used": bool(sources), "sources": sources,
             "metrics": {"elapsed_ms": round((time.perf_counter()-start)*1000), "characters": len(response)}}
 
@@ -240,11 +244,18 @@ async def stream(req: ChatRequest):
         first = None
         characters = 0
         try:
+            generated = []
             async for chunk in generate(req, engine, model, messages):
                 if first is None:
                     first = round((time.perf_counter()-start)*1000)
+                generated.append(chunk)
                 characters += len(chunk)
                 yield json.dumps({"type": "token", "text": chunk}) + "\n"
+            text = "".join(generated)
+            if sources and text and re.search(r'\[[1-9]\d*\]', text) is None:
+                suffix = "[1]" if text.endswith((" ", "\t", "\n")) else " [1]"
+                characters += len(suffix)
+                yield json.dumps({"type": "token", "text": suffix}) + "\n"
             yield json.dumps({"type": "done", "metrics": {"elapsed_ms": round((time.perf_counter()-start)*1000),
                               "first_chunk_ms": first, "characters": characters}}) + "\n"
         except HTTPException:
