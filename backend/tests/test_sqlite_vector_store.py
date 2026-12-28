@@ -168,6 +168,23 @@ def test_knowledge_sqlite_vec_backend_parity(tmp_path, monkeypatch, count, k, ex
         store.client.close()
 
 
-def test_knowledge_rejects_unknown_backend(tmp_path):
+def test_knowledge_rejects_unknown_and_removed_chroma_backend(tmp_path):
     with pytest.raises(ValueError, match="Unsupported VECTOR_STORE_BACKEND"):
         Knowledge(str(tmp_path), "fixture", "http://localhost", backend="unknown")
+    with pytest.raises(ValueError, match="removed in Phase 3"):
+        Knowledge(str(tmp_path), "fixture", "http://localhost", backend="chroma")
+    reqs = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text(encoding="utf-8")
+    assert "chromadb" not in reqs.lower()
+    assert "orjson" not in reqs.lower()
+    import sys
+    assert "chromadb" not in sys.modules
+    assert "orjson" not in sys.modules
+
+
+def test_knowledge_defaults_to_sqlite_vec(tmp_path, monkeypatch):
+    monkeypatch.delenv("VECTOR_STORE_BACKEND", raising=False)
+    store = Knowledge(str(tmp_path), "fixture", "http://localhost")
+    try:
+        assert store.backend == "sqlite_vec"
+    finally:
+        store.client.close()

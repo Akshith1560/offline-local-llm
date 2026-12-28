@@ -1,11 +1,9 @@
 """
-Vector Database Service (Local ChromaDB + Cloud Neon pgvector)
+Vector Database Service (Cloud Neon pgvector; local ChromaDB removed in Phase 3)
 """
 
 import logging
-import os
 import uuid
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -23,36 +21,6 @@ logger = logging.getLogger(__name__)
 
 _MIN_EMBEDDING_DIMS = 1
 _MAX_EMBEDDING_DIMS = 16000
-_ONNX_MODEL_FILES = (
-    "config.json",
-    "model.onnx",
-    "special_tokens_map.json",
-    "tokenizer_config.json",
-    "tokenizer.json",
-    "vocab.txt",
-)
-
-
-def _ensure_default_embeddings_available() -> None:
-    """Refuse to let Chroma's implicit ONNX model download from the network."""
-    try:
-        from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import (
-            ONNXMiniLM_L6_V2,
-        )
-
-        model_dir = (
-            Path(ONNXMiniLM_L6_V2.DOWNLOAD_PATH) / ONNXMiniLM_L6_V2.EXTRACTED_FOLDER_NAME
-        )
-    except Exception:
-        model_dir = (
-            Path.home() / ".cache" / "chroma" / "onnx_models" / "all-MiniLM-L6-v2" / "onnx"
-        )
-    if any(not (model_dir / name).is_file() for name in _ONNX_MODEL_FILES):
-        raise RuntimeError(
-            "Offline mode: Chroma's default ONNX embedding model is not cached at "
-            f"{model_dir}; refusing to download it remotely. Pre-populate the cache "
-            "or supply explicit embeddings."
-        )
 
 
 def _sensitive_values() -> tuple[str, ...]:
@@ -95,8 +63,8 @@ def _validated_embedding_dims() -> int:
 class VectorService:
     """Service for vector database operations"""
 
-    def __init__(self, db_path: str = "./chroma_data"):
-        self.db_path = getattr(settings, "CHROMA_PERSIST_DIR", None) or db_path
+    def __init__(self, db_path: str = "./private_data"):
+        self.db_path = getattr(settings, "vector_db_path", None) or db_path
         self.is_cloud = bool(getattr(settings, "is_cloud", False))
         self.client = None
         self.collection = None
@@ -108,24 +76,10 @@ class VectorService:
         if self.is_cloud:
             self._initialize_neon()
             return
-
-        try:
-            import chromadb
-            from chromadb.config import Settings as ChromaSettings
-
-            os.makedirs(self.db_path, exist_ok=True)
-            self.client = chromadb.PersistentClient(
-                path=self.db_path,
-                settings=ChromaSettings(anonymized_telemetry=False),
-            )
-            self.collection = self.client.get_or_create_collection(
-                name="documents",
-                metadata={"hnsw:space": "cosine"},
-            )
-            logger.info("Vector DB initialized at %s", self.db_path)
-        except Exception as e:
-            logger.error("Failed to initialize ChromaDB: %s", redact_sensitive(e))
-            raise
+        raise RuntimeError(
+            "Local ChromaDB backend was removed in Phase 3 (unpatched chromadb/orjson advisories). "
+            "Use services.knowledge.Knowledge (embedded sqlite-vec + local Ollama) or set DEPLOYMENT_MODE=cloud."
+        )
 
     def _get_neon_conn(self, register_vec: bool = True):
         if not self.is_cloud:
@@ -238,14 +192,9 @@ class VectorService:
             raise ValueError("metadatas length must match texts length")
 
         if not self.is_cloud:
-            _ensure_default_embeddings_available()
-            try:
-                self.collection.add(documents=texts, metadatas=metas, ids=doc_ids)
-            except Exception as exc:
-                raise _redacted_exception(
-                    exc, "Failed to add documents to vector database"
-                ) from None
-            return doc_ids
+            raise RuntimeError(
+                "Local ChromaDB backend was removed in Phase 3; use services.knowledge.Knowledge."
+            )
 
         from psycopg.types.json import Jsonb
 
@@ -274,22 +223,9 @@ class VectorService:
         if n_results <= 0:
             return []
         if not self.is_cloud:
-            _ensure_default_embeddings_available()
-            try:
-                res = self.collection.query(
-                    query_texts=[query_text], n_results=n_results
-                )
-            except Exception as exc:
-                raise _redacted_exception(
-                    exc, "Failed to query vector database"
-                ) from None
-            docs = (res.get("documents") or [[]])[0]
-            metas = (res.get("metadatas") or [[]])[0]
-            dists = (res.get("distances") or [[]])[0]
-            return [
-                {"content": doc, "metadata": meta or {}, "score": float(dist)}
-                for doc, meta, dist in zip(docs, metas, dists)
-            ]
+            raise RuntimeError(
+                "Local ChromaDB backend was removed in Phase 3; use services.knowledge.Knowledge."
+            )
 
         try:
             q_vec = self._embed([query_text])[0]

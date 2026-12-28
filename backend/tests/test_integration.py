@@ -1,4 +1,4 @@
-"""API integration with simulated model engines and real persistent Chroma."""
+"""API integration with simulated model engines and real persistent sqlite-vec."""
 import asyncio
 import json
 import sys
