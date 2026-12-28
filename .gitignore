@@ -79,3 +79,5 @@ private_data/
 .venv/
 wheelhouse/
 *.gguf
+
+.cloud.env
