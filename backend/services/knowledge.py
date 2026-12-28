@@ -1,12 +1,14 @@
 """Persistent local embeddings; no implicit embedding downloads."""
 import hashlib
 import io
+import os
 import re
 import threading
 import uuid
 from pathlib import PurePath
 
 import httpx
+
 
 def extract(filename, data):
     suffix = PurePath(filename.lower()).suffix
@@ -54,17 +56,32 @@ def rerank(matches, query, limit):
 
 
 class Knowledge:
-    def __init__(self, path, model, origin):
-        import chromadb
-        from chromadb.config import Settings
+    def __init__(self, path, model, origin, backend=None):
         self.model, self.origin = model, origin
         if "cloud" in model.lower() or "://" in model:
             raise ValueError("Embedding model must be local")
         self.lock = threading.RLock()
-        self.client = chromadb.PersistentClient(path=path, settings=Settings(anonymized_telemetry=False))
+        selected = (backend or os.getenv("VECTOR_STORE_BACKEND", "chroma")).strip().lower()
         name = "private_" + hashlib.sha256(model.encode()).hexdigest()[:16]
-        self.collection = self.client.get_or_create_collection(
-            name, embedding_function=None, metadata={"hnsw:space": "cosine"})
+        if selected == "sqlite_vec":
+            from services.sqlite_vector_store import SqliteVecClient
+
+            self.backend = "sqlite_vec"
+            self.client = SqliteVecClient(path=path)
+            self.collection = self.client.get_or_create_collection(name)
+        elif selected == "chroma":
+            import chromadb
+            from chromadb.config import Settings
+
+            self.backend = "chroma"
+            self.client = chromadb.PersistentClient(
+                path=path, settings=Settings(anonymized_telemetry=False)
+            )
+            self.collection = self.client.get_or_create_collection(
+                name, embedding_function=None, metadata={"hnsw:space": "cosine"}
+            )
+        else:
+            raise ValueError(f"Unsupported VECTOR_STORE_BACKEND: {selected!r}")
 
     def embed(self, texts):
         with httpx.Client(timeout=180, trust_env=False) as client:
