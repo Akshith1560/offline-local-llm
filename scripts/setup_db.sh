@@ -1,19 +1,21 @@
 #!/bin/bash
 
-# Setup script for vector database (supports sqlite_vec or legacy chroma)
+# Setup script for embedded sqlite-vec vector database (zero chromadb / orjson)
 set -euo pipefail
 
-BACKEND="${VECTOR_STORE_BACKEND:-chroma}"
-echo "Setting up Vector Database (backend=${BACKEND})..."
+BACKEND="${VECTOR_STORE_BACKEND:-sqlite_vec}"
+if [[ "${BACKEND}" != "sqlite_vec" ]]; then
+  echo "✗ Unsupported VECTOR_STORE_BACKEND=${BACKEND!r} (ChromaDB was removed in Phase 3; migrate with scripts/migrate_chroma_to_sqlite_vec.py)" >&2
+  exit 1
+fi
 
-# Create necessary directories
-mkdir -p uploads logs
+DB_DIR="${VECTOR_DB_PATH:-./private_data}"
+echo "Setting up sqlite-vec Vector Database at ${DB_DIR}..."
 
-if [[ "${BACKEND}" == "sqlite_vec" ]]; then
-  DB_DIR="${VECTOR_DB_PATH:-./private_data}"
-  mkdir -p "${DB_DIR}"
-  echo "✓ Directories created"
-  DB_DIR="${DB_DIR}" python3 << 'EOF'
+mkdir -p "${DB_DIR}" uploads logs
+echo "✓ Directories created"
+
+DB_DIR="${DB_DIR}" python3 << 'EOF'
 import os
 import sys
 
@@ -29,23 +31,5 @@ try:
 finally:
     client.close()
 EOF
-else
-  mkdir -p chroma_data
-  echo "✓ Directories created"
-  python3 << 'EOF'
-import chromadb
-import os
-
-db_path = './chroma_data'
-os.makedirs(db_path, exist_ok=True)
-
-client = chromadb.PersistentClient(path=db_path)
-collection = client.get_or_create_collection(
-    name="documents",
-    metadata={"hnsw:space": "cosine"}
-)
-print(f"✓ ChromaDB database initialized at {db_path}")
-EOF
-fi
 
 echo "✓ Vector database setup complete"

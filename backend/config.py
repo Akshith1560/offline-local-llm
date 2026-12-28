@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Deployment Mode ("local" = Ollama/vLLM + ChromaDB, "cloud" = Cloud API + Neon pgvector)
+    # Deployment Mode ("local" = Ollama/vLLM + sqlite-vec, "cloud" = Cloud API + Neon pgvector)
     DEPLOYMENT_MODE: Literal["local", "cloud"] = "local"
 
     # Application
@@ -48,9 +48,10 @@ class Settings(BaseSettings):
     CLOUD_EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIMENSIONS: int = 1536
 
-    # Vector Database (Local ChromaDB + Cloud Neon pgvector)
-    vector_db_type: str = "chroma"
-    vector_db_path: str = "./chroma_data"
+    # Vector Database (Local embedded sqlite-vec + Cloud Neon pgvector)
+    vector_db_type: str = "sqlite_vec"
+    vector_db_path: str = "./private_data"
+    # Legacy ChromaDB path retained only for one-shot migration scripts
     CHROMA_PERSIST_DIR: str = "./chroma_data"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     NEON_DATABASE_URL: Optional[str] = None

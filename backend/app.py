@@ -18,7 +18,6 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from services.knowledge import Knowledge
 
-os.environ["ANONYMIZED_TELEMETRY"] = "False"
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 

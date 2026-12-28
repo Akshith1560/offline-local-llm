@@ -61,7 +61,7 @@ class Knowledge:
         if "cloud" in model.lower() or "://" in model:
             raise ValueError("Embedding model must be local")
         self.lock = threading.RLock()
-        selected = (backend or os.getenv("VECTOR_STORE_BACKEND", "chroma")).strip().lower()
+        selected = (backend or os.getenv("VECTOR_STORE_BACKEND", "sqlite_vec")).strip().lower()
         name = "private_" + hashlib.sha256(model.encode()).hexdigest()[:16]
         if selected == "sqlite_vec":
             from services.sqlite_vector_store import SqliteVecClient
@@ -70,15 +70,9 @@ class Knowledge:
             self.client = SqliteVecClient(path=path)
             self.collection = self.client.get_or_create_collection(name)
         elif selected == "chroma":
-            import chromadb
-            from chromadb.config import Settings
-
-            self.backend = "chroma"
-            self.client = chromadb.PersistentClient(
-                path=path, settings=Settings(anonymized_telemetry=False)
-            )
-            self.collection = self.client.get_or_create_collection(
-                name, embedding_function=None, metadata={"hnsw:space": "cosine"}
+            raise ValueError(
+                "ChromaDB backend was removed in Phase 3 (unpatched chromadb/orjson advisories). "
+                "Migrate existing data with scripts/migrate_chroma_to_sqlite_vec.py and use VECTOR_STORE_BACKEND=sqlite_vec."
             )
         else:
             raise ValueError(f"Unsupported VECTOR_STORE_BACKEND: {selected!r}")
