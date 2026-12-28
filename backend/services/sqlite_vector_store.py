@@ -11,11 +11,14 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 import struct
+import tempfile
 import threading
 import warnings
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -81,16 +84,109 @@ def _open_connection(db_path: Path, *, readonly: bool = False) -> sqlite3.Connec
 
 
 def verify_readonly(db_path: str | Path) -> bool:
-    """Run PRAGMA integrity_check read-only with sqlite-vec loaded."""
+    """Deep read-only verification for sqlite-vec + FTS5 + FK + vec0 rowid parity.
+
+    Note: ``PRAGMA integrity_check`` alone returns ``ok`` even when ``vec0``
+    shadow rows are missing or corrupted. Always load sqlite-vec and cross-check
+    ``chunks``, ``chunks_fts``, and every ``vec_chunks_*`` virtual table.
+    """
+    verify_deep(db_path)
+    return True
+
+
+def verify_deep(db_path: str | Path) -> dict[str, Any]:
+    """Validate SQLite, FKs, FTS5, and vec0 rowids/byte-lengths read-only."""
     path = Path(db_path)
     if not path.is_file():
         raise FileNotFoundError(f"Vector database not found: {path}")
     conn = _open_connection(path, readonly=True)
     try:
-        row = conn.execute("PRAGMA integrity_check").fetchone()
-        return bool(row and row[0] == "ok")
+        integrity = [tuple(r) for r in conn.execute("PRAGMA integrity_check").fetchall()]
+        if integrity != [("ok",)]:
+            raise sqlite3.DatabaseError(f"SQLite integrity check failed: {integrity!r}")
+        fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if fk_errors:
+            raise sqlite3.DatabaseError(f"Foreign key check failed: {fk_errors!r}")
+        chunk_count = int(conn.execute("SELECT COUNT(*) AS n FROM chunks").fetchone()["n"])
+        fts_count = int(conn.execute("SELECT COUNT(*) AS n FROM chunks_fts_docsize").fetchone()["n"])
+        if chunk_count != fts_count:
+            raise sqlite3.DatabaseError(
+                f"FTS5 docsize mismatch: chunks={chunk_count}, chunks_fts_docsize={fts_count}"
+            )
+        # Touch the FTS5 index read-only (INSERT 'integrity-check' requires write mode).
+        conn.execute("SELECT rowid FROM chunks_fts LIMIT 1").fetchall()
+        meta_rows = conn.execute(
+            "SELECT collection_key, embedding_dim FROM store_meta ORDER BY collection_key"
+        ).fetchall()
+        collections: dict[str, int] = {}
+        for row in meta_rows:
+            collection_key = str(row["collection_key"])
+            dim = None if row["embedding_dim"] is None else int(row["embedding_dim"])
+            chunk_rids = {
+                int(r["rid"])
+                for r in conn.execute(
+                    "SELECT rid FROM chunks WHERE collection_key = ?",
+                    (collection_key,),
+                ).fetchall()
+            }
+            if dim is None:
+                if chunk_rids:
+                    raise sqlite3.DatabaseError(
+                        f"Collection {collection_key!r} has {len(chunk_rids)} chunks with null embedding_dim"
+                    )
+                collections[collection_key] = 0
+                continue
+            vec_table = _vec_table_name(collection_key)
+            table_exists = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (vec_table,),
+            ).fetchone()
+            if table_exists is None:
+                raise sqlite3.DatabaseError(f"Missing vec0 table {vec_table!r} for {collection_key!r}")
+            vec_rows = conn.execute(
+                f"SELECT rowid, length(embedding) AS blob_len FROM {vec_table}"
+            ).fetchall()
+            vec_rids = {int(r["rowid"]) for r in vec_rows}
+            if chunk_rids != vec_rids:
+                raise sqlite3.DatabaseError(
+                    f"vec0 rowid mismatch for {collection_key!r}: "
+                    f"chunks={len(chunk_rids)}, vec0={len(vec_rids)}"
+                )
+            expected_bytes = dim * 4
+            bad_lengths = [int(r["blob_len"]) for r in vec_rows if int(r["blob_len"]) != expected_bytes]
+            if bad_lengths:
+                raise sqlite3.DatabaseError(
+                    f"Invalid vector byte length in {vec_table!r}: expected {expected_bytes}, "
+                    f"saw {bad_lengths[:3]}"
+                )
+            collections[collection_key] = len(chunk_rids)
+        return {"ok": True, "collections": collections}
     finally:
         conn.close()
+
+
+def backup_sqlite_vec(source_db: str | Path, dest_db: str | Path) -> dict[str, Any]:
+    """Create a consistent backup using SQLite Online Backup API and verify it."""
+    src_path = Path(source_db)
+    dst_path = Path(dest_db)
+    if not src_path.is_file():
+        raise FileNotFoundError(f"Source vector database not found: {src_path}")
+    dst_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".vectors_backup_", suffix=".sqlite3", dir=dst_path.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        with (
+            closing(sqlite3.connect(str(src_path), timeout=10.0)) as src_conn,
+            closing(sqlite3.connect(str(tmp_path))) as dst_conn,
+        ):
+            src_conn.backup(dst_conn, pages=-1)
+        report = verify_deep(tmp_path)
+        os.replace(tmp_path, dst_path)
+        return report
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def sanitize_fts_query(text: str) -> str:
