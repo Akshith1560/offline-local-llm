@@ -14,7 +14,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r backend/requirements.txt
-      - run: python -c "import importlib.util as u; bad = [p for p in ('orjson', 'chromadb', 'posthog', 'onnxruntime') if u.find_spec(p)]; assert not bad, f'Forbidden vulnerable packages present: {bad}'"
+      - run: |
+          python -c "import importlib.util as u; bad = [p for p in ('orjson', 'chromadb', 'posthog', 'onnxruntime') if u.find_spec(p)]; assert not bad, f'Forbidden vulnerable packages present: {bad}'"
       - run: python -m compileall -q backend scripts
       - run: python -m pytest backend/tests -q
       - run: node --check backend/web/app.js
