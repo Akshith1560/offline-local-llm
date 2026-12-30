@@ -129,35 +129,18 @@ a.button-link:hover {
 }
 
 
-/* Control feedback and progressive entry. Keep every item visible without motion. */
 :where(button, a[href], [role="tab"], input, select, textarea):focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 4px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :where(button:enabled, a[href], [role="tab"]):active {
-    scale: .975;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where(button:enabled, nav a[href], [role="tab"]):hover {
-      translate: 0 -2px;
-      transition: translate 200ms cubic-bezier(.2,.85,.25,1.35);
-    }
-  }
-  @supports (animation-timeline: view()) {
-    :where(.bento-grid > *) {
-      animation: reel-arrive linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 65%;
-    }
-    :where(.bento-grid > *):nth-child(3n+2) { animation-range-end: entry 80%; }
-    :where(.bento-grid > *):nth-child(3n) { animation-range-end: entry 95%; }
-    :where(.bento-grid > *):focus-within { animation: none; }
-  }
+
+/* Recessed mechanical keycaps with a physical status lamp. */
+.document-keys button::before {
+  content:""; display:inline-block; width:7px; height:7px; margin-right:6px;
+  border-radius:50%; background:#647366; box-shadow:inset 0 1px 2px #0006;
 }
-@keyframes reel-arrive {
-  from { opacity: .78; translate: 0 10px; }
-  to { opacity: 1; translate: 0 0; }
+.document-keys button[aria-pressed=true]::before {
+  background:#c4ff73; box-shadow:0 0 7px #bfff7199;
 }
 
 .document-keys { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 22px; }
