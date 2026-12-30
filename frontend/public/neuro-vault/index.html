@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Offline Local LLM · Neumorphic MANAGE Vault</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">MANAGE</div>
+      <nav id="navList" aria-label="Vault sections">
+        <button class="nav-item active" type="button" data-view="Dashboard">Dashboard</button>
+        <button class="nav-item" type="button" data-view="Audit Activity">Audit Activity</button>
+        <button class="nav-item" type="button" data-view="Model Weights">Model Weights</button>
+        <button class="nav-item" type="button" data-view="Air-Gap Lock">Air-Gap Lock</button>
+        <button class="nav-item" type="button" data-view="Benchmarks">Benchmarks</button>
+        <button class="nav-item" type="button" data-view="Context Index">Context Index</button>
+      </nav>
+      <div class="airgap-pill">🔒 0 B egress</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="viewTitle">Dashboard</h1>
+        <span class="sub">Soft extruded Neumorphism · Local runtime only</span>
+      </header>
+
+      <section class="kpis">
+        <div class="card"><span>RAM Used</span><strong>5.2 GB</strong><small>of 16 GB budget</small></div>
+        <div class="card"><span>Throughput</span><strong>42.8 tok/s</strong><small>Q4_K_M local</small></div>
+        <div class="card"><span>Outbound Calls</span><strong>0</strong><small>air-gap verified</small></div>
+      </section>
+
+      <section class="mid-grid">
+        <div class="card chart-card">
+          <div class="card-head"><strong>Local Latency Trend</strong><span id="avgMs">23.4 ms / tok</span></div>
+          <canvas id="trendChart" width="520" height="190" aria-label="Token latency line chart"></canvas>
+        </div>
+        <div class="card cal-card">
+          <strong>Runtime Schedule</strong>
+          <ul class="sched">
+            <li><span>09:00</span>Embed index check</li>
+            <li><span>12:00</span>Integrity SHA-256</li>
+            <li><span>18:00</span>GC KV-cache</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="card gantt-card">
+        <strong>Pipeline Timeline (Illustrative)</strong>
+        <div class="gantt">
+          <div class="g-row"><span>Tokenize</span><div class="g-track"><div class="g-bar" style="left:2%;width:24%"></div></div></div>
+          <div class="g-row"><span>Vector Lookup</span><div class="g-track"><div class="g-bar b2" style="left:22%;width:30%"></div></div></div>
+          <div class="g-row"><span>Local Inference</span><div class="g-track"><div class="g-bar b3" style="left:48%;width:48%"></div></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
