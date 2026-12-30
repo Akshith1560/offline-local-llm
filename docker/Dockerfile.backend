@@ -1,8 +1,9 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/uv
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN uv pip install --system --no-cache -r requirements.txt
 COPY backend/ ./backend/
 COPY scripts/smoke_test.py scripts/free_cloud_archive.py scripts/free_cloud_benchmark.py scripts/migrate_chroma_to_sqlite_vec.py ./scripts/
 EXPOSE 8000
