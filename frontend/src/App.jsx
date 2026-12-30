@@ -27,15 +27,18 @@ const PAGE_LABELS = {
 export default function App() {
   const [page, setPage] = React.useState('home');
 
+  const [settings, setSettings] = React.useState({
+    framework: 'Ollama', database: 'ChromaDB', model: 'Llama 3 (8B)',
+  });
   const go = (name) => setPage((name in PAGES ? name : 'home'));
   const Page = PAGES[page] || Home;
 
   return (
-    <Layout>
+    <Layout go={go}>
       {/* In-app sub-nav strip: page switching, surface-soft, body-strong, green active pill. */}
       <nav className="bg-nvidia-surface-soft text-nvidia-ink border-b border-nvidia-hairline h-[56px]">
-        <div className="max-w-[1280px] mx-auto px-[24px] h-full flex items-center justify-between">
-          <div className="flex items-center gap-[12px] shrink-0">
+        <div className="max-w-[1280px] mx-auto px-1 md:px-[24px] h-full flex items-center justify-between">
+          <div className="flex items-center gap-[12px] shrink-0 hidden xl:flex">
             <button
               type="button"
               onClick={() => go('home')}
@@ -44,7 +47,7 @@ export default function App() {
               Offline Local LLM
             </button>
           </div>
-          <div className="flex items-center gap-[2px] shrink-0">
+          <div className="flex items-center gap-[2px] w-full justify-evenly xl:w-auto">
             {['home', 'chat', 'documents', 'models', 'settings'].map((key) => {
               const active = page === key;
               return (
@@ -53,7 +56,7 @@ export default function App() {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => go(key)}
-                  className={`text-[15px] leading-[1.67] rounded-sm px-[18px] py-[10px] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green ${
+                  className={`text-xs sm:text-[15px] leading-[1.67] rounded-sm px-1 sm:px-[18px] py-[10px] transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green ${
                     active
                       ? 'bg-nvidia-green text-nvidia-ink'
                       : 'text-nvidia-body hover:bg-nvidia-surface-soft hover:text-nvidia-green'
@@ -64,13 +67,13 @@ export default function App() {
               );
             })}
           </div>
-          <span className="text-[12px] font-bold leading-[1.25] uppercase text-nvidia-mute shrink-0">
+          <span className="text-[12px] font-bold leading-[1.25] uppercase text-nvidia-mute shrink-0 hidden xl:block">
             offline edition
           </span>
         </div>
       </nav>
       <main className="flex-grow">
-        <Page go={go} />
+        <Page go={go} settings={settings} setSettings={setSettings} />
       </main>
     </Layout>
   );

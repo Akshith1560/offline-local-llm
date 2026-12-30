@@ -44,16 +44,20 @@ export default function DocumentUpload() {
         <div className="flex items-center gap-[8px]">
           <input
             type="file"
-            className="block text-[15px] leading-[1.5] text-nvidia-ink"
+            className="block min-w-0 text-[15px] leading-[1.5] text-nvidia-ink"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
-          <Button variant="primary" onClick={() => {}} disabled={!file}>
+          <Button variant="primary" onClick={() => {
+            setRows([...rows, [file.name, file.name.split('.').pop().toUpperCase(),
+              Math.ceil(file.size / 1024) + ' KB', 'Pending', 'Delete']]);
+            setFilter('All');
+          }} disabled={!file || rows.some(row => row[0] === file.name)}>
             Upload
           </Button>
         </div>
         {file && (
           <p className="mt-[12px] text-[15px] leading-[1.67] text-nvidia-mute">
-            {file.name} — local processing only, no data leaves this machine
+            {file.name} — preview only, filenames stay on this page and files are not indexed
           </p>
         )}
       </Card>
@@ -90,13 +94,12 @@ export default function DocumentUpload() {
         isOpen={deleteModal.open}
         onClose={() => setDeleteModal({ open: false, name: '' })}
         onConfirm={confirmDelete}
-        title={`Delete “${deleteModal.name}"?`}
+        title={`Delete “${deleteModal.name}”?`}
         confirmLabel="Delete"
         cancelLabel="Cancel"
       >
         <p className="text-[15px] leading-[1.67] text-nvidia-body">
-          This document will be removed from the local knowledge base. This action
-          cannot be undone and no data leaves this machine.
+          This removes the row from this preview. Your file stays on your device.
         </p>
       </Modal>
     </div>

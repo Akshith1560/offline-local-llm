@@ -1,15 +1,17 @@
+import { useState } from 'react';
 // Home: dark-canvas hero chapter (full-bleed, single green accent, corner-square motif),
 // bento feature grid, and stat callout. Copy and offline-local-llm branding preserved.
 import Card from '../components/Card';
 import Button from '../components/Button';
 import CornerSquare from '../components/CornerSquare';
 
-export default function Home() {
+export default function Home({ go }) {
+  const [guide, setGuide] = useState(false);
   return (
     <div className="space-y-[0px]">
       {/* Dark-canvas hero chapter */}
       <section className="bg-nvidia-surface-dark text-nvidia-on-dark relative overflow-hidden">
-        <div className="max-w-[1280px] mx-auto px-[48px] py-[80px] relative z-[10]">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-[48px] py-[80px] relative z-[10]">
           {/* Decorative sharp geometry: green accent rule + corner square motif (no photographic assets). */}
           <div className="absolute left-0 top-0 w-[1px] h-full bg-white/5" aria-hidden="true" />
           <div className="absolute left-0 top-[80px] w-[48px] h-[1px] bg-nvidia-green" aria-hidden="true" />
@@ -18,17 +20,18 @@ export default function Home() {
             <CornerSquare className="mr-[8px]" />
             Offline AI assistant
           </div>
-          <h1 className="text-[48px] font-bold leading-[1.25] mb-[24px] max-w-[480px]">
+          <h1 className="text-3xl sm:text-[48px] font-bold leading-[1.25] mb-[24px] max-w-[480px]">
             Run LLMs entirely offline
           </h1>
           <p className="text-[22px] font-normal leading-[1.75] mb-[40px] max-w-[480px] text-nvidia-on-dark-mute">
             Secure, private AI-based assistance with no internet connectivity. Ollama and vLLM
             backends, ChromaDB vector knowledge base, local document Q&A.
           </p>
-          <div className="flex items-center gap-[12px]">
-            <Button variant="primary-on-dark">Get Started</Button>
-            <Button variant="outline-on-dark">View Documentation</Button>
+          <div className="flex flex-wrap items-center gap-[12px]">
+            <Button variant="primary-on-dark" onClick={() => go('models')}>Get Started</Button>
+            <Button variant="outline-on-dark" onClick={() => setGuide(!guide)}>{guide ? 'Hide Documentation' : 'View Documentation'}</Button>
           </div>
+          {guide && <p className="mt-4 max-w-[480px]">Open Models to review local models. Use Documents to inspect indexing status, then open Chat to ask a question. This web preview uses sample data. Running inference requires the local service.</p>}
         </div>
       </section>
 

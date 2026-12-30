@@ -4,11 +4,11 @@ import UtilityBar from './UtilityBar'
 import PrimaryNav from './PrimaryNav'
 import Footer from './Footer'
 
-export default function Layout({ children }) {
+export default function Layout({ children, go }) {
   return (
     <div className="min-h-screen flex flex-col bg-nvidia-canvas text-nvidia-ink">
       <UtilityBar />
-      <PrimaryNav />
+      <PrimaryNav onSelect={go} />
       {children}
       <Footer />
     </div>

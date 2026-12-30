@@ -8,11 +8,11 @@ export default function UtilityBar() {
         <span>Private AI</span>
       </div>
       <div className="flex gap-[12px]">
-        <span>Locale</span>
+        <span>Offline edition</span>
         <span>·</span>
-        <span>Login</span>
+        <span>Preview</span>
         <span>·</span>
-        <span>Account</span>
+        <span>Session only</span>
       </div>
     </div>
   )

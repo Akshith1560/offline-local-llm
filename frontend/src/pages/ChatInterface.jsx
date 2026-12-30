@@ -8,7 +8,7 @@ import CornerSquare from '../components/CornerSquare';
 
 const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
 
-export default function ChatInterface() {
+export default function ChatInterface({ go, settings }) {
   const [input, setInput] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [messages, setMessages] = React.useState([
@@ -79,13 +79,13 @@ export default function ChatInterface() {
           </Card>
         </div>
         <div className="lg:col-span-4">
-          <Card type="resource-card" badge="SETTINGS" title="Model" description="Local model selection">
+          <Card type="resource-card" badge="SETTINGS" title="Model" description="Preview selection. The service chooses the running model.">
             <Input
               variant="text"
-              placeholder="e.g. llama3"
+              aria-label="Preview model" readOnly value={settings.model}
               className="mb-[16px] w-full"
             />
-            <Button variant="outline" className="w-full" onClick={() => {}}>
+            <Button variant="outline" className="w-full" onClick={() => go('models')}>
               Switch model
             </Button>
           </Card>
