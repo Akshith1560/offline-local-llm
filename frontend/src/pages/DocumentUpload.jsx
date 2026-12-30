@@ -11,13 +11,13 @@ const COLUMNS = ['Document', 'Type', 'Size', 'Status', 'Action'];
 
 export default function DocumentUpload() {
   const [filter, setFilter] = React.useState('All');
-  const visibleRows = rows.filter(row => filter === 'All' || row[3] === filter);
   const [file, setFile] = React.useState(null);
   const [rows, setRows] = React.useState([
     ['research.pdf', 'PDF', '2.4 MB', 'Indexed', 'Delete'],
     ['manual.docx', 'DOCX', '1.1 MB', 'Indexed', 'Delete'],
     ['notes.txt', 'TXT', '12 KB', 'Pending', 'Delete'],
   ]);
+  const visibleRows = rows.filter(row => filter === "All" || row[3] === filter);
   const [deleteModal, setDeleteModal] = React.useState({ open: false, name: '' });
 
   const handleDelete = (name) => {
