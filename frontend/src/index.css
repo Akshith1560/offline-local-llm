@@ -159,3 +159,14 @@ a.button-link:hover {
   from { opacity: .78; translate: 0 10px; }
   to { opacity: 1; translate: 0 0; }
 }
+
+.document-keys { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 22px; }
+.document-keys button {
+  padding:10px 15px; min-height:44px; border-radius:7px; color:#18221b;
+  background:linear-gradient(#fff,#e3e7e3); border:1px solid #a9afa9;
+  box-shadow:0 3px #9da49b,0 5px 6px #1112; font-weight:600;
+}
+.document-keys b { font:600 13px monospace; margin-left:6px; }
+.document-keys button[aria-pressed=true], .document-keys button:active {
+  color:#c4ff73; background:#172116; box-shadow:inset 0 3px 5px #0008; transform:translateY(2px);
+}

@@ -10,6 +10,8 @@ import Modal from '../components/Modal';
 const COLUMNS = ['Document', 'Type', 'Size', 'Status', 'Action'];
 
 export default function DocumentUpload() {
+  const [filter, setFilter] = React.useState('All');
+  const visibleRows = rows.filter(row => filter === 'All' || row[3] === filter);
   const [file, setFile] = React.useState(null);
   const [rows, setRows] = React.useState([
     ['research.pdf', 'PDF', '2.4 MB', 'Indexed', 'Delete'],
@@ -56,9 +58,17 @@ export default function DocumentUpload() {
         )}
       </Card>
       <Card type="product-card" className="mt-xl">
+        <div role="group" aria-label="Document status" className="document-keys">
+          {['All', 'Indexed', 'Pending'].map(status => (
+            <button type="button" key={status} aria-pressed={filter === status}
+              onClick={() => setFilter(status)}>
+              {status} <b>{rows.filter(row => status === 'All' || row[3] === status).length}</b>
+            </button>
+          ))}
+        </div>
         <Table
           columns={COLUMNS}
-          rows={rows.map((r) => [
+          rows={visibleRows.map((r) => [
             r[0],
             r[1],
             r[2],
