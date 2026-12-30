@@ -153,3 +153,14 @@ a.button-link:hover {
 .document-keys button[aria-pressed=true], .document-keys button:active {
   color:#c4ff73; background:#172116; box-shadow:inset 0 3px 5px #0008; transform:translateY(2px);
 }
+
+.split-decision { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding-top:16px; }
+.split-decision button { border-radius:24px; padding-inline:8px; }
+.split-decision button:first-child { background:#252a30; color:white; }
+.split-decision button:last-child { background:#a52b39; color:white; }
+.split-decision button:last-child:active { background:#741523; }
+@media (prefers-reduced-motion:no-preference) {
+  .split-decision button { animation:decision-open 180ms ease-out; }
+  .split-decision button:last-child { --from:-12px; }
+}
+@keyframes decision-open { from { transform:translateX(var(--from,12px)); opacity:.65; } }

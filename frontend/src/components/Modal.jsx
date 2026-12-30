@@ -47,12 +47,12 @@ export default function Modal({ isOpen, onClose, title, children, confirmLabel, 
           </h2>
         )}
         <div className="flex-grow overflow-y-auto mb-[24px]">{children}</div>
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-[8px] pt-[16px]">
+        <div className="split-decision">
           {cancelLabel && (
             <button
               type="button"
               onClick={onClose}
-              className="font-sans text-[16px] font-bold leading-[1.25] bg-transparent text-nvidia-on-dark border border-nvidia-hairline-strong px-[24px] py-[11px] h-[44px] rounded-sm hover:bg-nvidia-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green transition-colors duration-100"
+              className="font-sans text-[16px] font-bold leading-[1.25] bg-transparent text-nvidia-on-dark border border-nvidia-hairline-strong px-[24px] py-[11px] h-[44px] rounded-sm hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green transition-colors duration-100"
             >
               {cancelLabel}
             </button>
