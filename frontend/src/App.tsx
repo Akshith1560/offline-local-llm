@@ -8,14 +8,7 @@ import DocumentUpload from './pages/DocumentUpload';
 import ModelSelector from './pages/ModelSelector';
 import Settings from './pages/Settings';
 
-const PAGES = {
-  home: Home,
-  chat: ChatInterface,
-  documents: DocumentUpload,
-  models: ModelSelector,
-  settings: Settings,
-};
-
+type PageName = keyof typeof PAGE_LABELS;
 const PAGE_LABELS = {
   home: 'Home',
   chat: 'Chat',
@@ -25,13 +18,19 @@ const PAGE_LABELS = {
 };
 
 export default function App() {
-  const [page, setPage] = React.useState('home');
+  const [page, setPage] = React.useState<PageName>('home');
 
   const [settings, setSettings] = React.useState({
     framework: 'Ollama', database: 'ChromaDB', model: 'Llama 3 (8B)',
   });
-  const go = (name) => setPage((name in PAGES ? name : 'home'));
-  const Page = PAGES[page] || Home;
+  const go = (name: string) => setPage(Object.prototype.hasOwnProperty.call(PAGE_LABELS, name) ? name as PageName : 'home');
+  const pages: Record<PageName, React.ReactElement> = {
+    home: <Home go={go} />,
+    chat: <ChatInterface go={go} settings={settings} />,
+    documents: <DocumentUpload />,
+    models: <ModelSelector settings={settings} setSettings={setSettings} />,
+    settings: <Settings settings={settings} setSettings={setSettings} />,
+  };
 
   return (
     <Layout go={go}>
@@ -48,7 +47,7 @@ export default function App() {
             </button>
           </div>
           <div className="flex items-center gap-[2px] w-full justify-evenly xl:w-auto">
-            {['home', 'chat', 'documents', 'models', 'settings'].map((key) => {
+            {(Object.keys(PAGE_LABELS) as PageName[]).map((key) => {
               const active = page === key;
               return (
                 <button
@@ -73,7 +72,7 @@ export default function App() {
         </div>
       </nav>
       <main className="flex-grow">
-        <Page go={go} settings={settings} setSettings={setSettings} />
+        {pages[page]}
       </main>
     </Layout>
   );

@@ -1,3 +1,4 @@
+import DeviceProfile from "./DeviceProfile";
 // NVIDIA footer: dark canvas, 64px vertical / 48px horizontal padding, 6-column link grid,
 // social-icon strip + locale selector + utility-xs uppercase fine-print. No NVIDIA
 // logos/wordmarks/trademarks — offline-local-llm brand only.
@@ -16,6 +17,7 @@ export default function Footer() {
   return (
     <footer className="bg-nvidia-surface-dark text-nvidia-on-dark-mute rounded-none px-[48px] py-section border-t border-nvidia-hairline-strong">
       <div className="max-w-[1280px] mx-auto">
+        <DeviceProfile />
         {/* 6-column link grid (desktop) -> 2-up (tablet) -> accordion-friendly single column (mobile) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-section mb-section">
           {Object.entries(COLUMNS).map(([header, links]) => (
