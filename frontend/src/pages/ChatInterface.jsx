@@ -6,19 +6,22 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import CornerSquare from '../components/CornerSquare';
 
-const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
+const API_URL = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
+const connected = Boolean(API_URL) || process.env.REACT_APP_SAME_ORIGIN_API === 'true';
 
 export default function ChatInterface({ go, settings }) {
   const [input, setInput] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [messages, setMessages] = React.useState([
-    { role: 'assistant', text: 'Hello. I am running fully offline. How can I help?' },
+    { role: 'assistant', text: connected
+      ? 'Ask a question using the configured service.'
+      : 'Preview only. Open your private studio to run a model. This page will not send messages.', },
   ]);
 
   const handleSend = async (e) => {
     e.preventDefault();
     const message = input.trim();
-    if (!message || loading) return;
+    if (!connected || !message || loading) return;
 
     const next = [...messages, { role: 'user', text: message }];
     const history = messages
@@ -35,6 +38,9 @@ export default function ChatInterface({ go, settings }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message, history }),
       });
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('The configured chat service did not return JSON.');
+      }
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.detail || `Request failed (${response.status})`);
@@ -60,7 +66,7 @@ export default function ChatInterface({ go, settings }) {
         <div className="lg:col-span-8">
           <Card type="product-card" className="p-0 border-0">
             <div className="border-b border-nvidia-hairline p-xl bg-nvidia-surface-soft text-nvidia-body text-[15px] leading-[1.67]">
-              Conversation — local LLM backend (Ollama/vLLM)
+              {connected ? 'Conversation' : 'Preview · no inference service configured'}
             </div>
             <div className="p-xl min-h-[300px] overflow-y-auto space-y-[16px]" aria-live="polite">
               {messages.map((m, i) => (
@@ -96,11 +102,11 @@ export default function ChatInterface({ go, settings }) {
           variant="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a message…"
+          placeholder={connected ? 'Type a message…' : 'Chat unavailable in preview'}
           className="flex-grow"
-          disabled={loading}
+          disabled={!connected || loading}
         />
-        <Button variant="primary" onClick={handleSend} className="px-[24px]" disabled={loading}>
+        <Button variant="primary" onClick={handleSend} className="px-[24px]" disabled={!connected || loading}>
           {loading ? 'Sending…' : 'Send'}
         </Button>
       </form>

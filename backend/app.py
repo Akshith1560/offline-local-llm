@@ -40,6 +40,13 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"] if not CLOUD_MODE else 
 if CLOUD_MODE:
     if len(KEY) < 32:
         raise ValueError("Cloud mode requires a random API key of at least 32 characters")
+    # Only trust Render's assigned hostname after cloud authentication is enabled.
+    # An explicit origin (including a custom domain) always takes precedence.
+    if not CLOUD_ORIGIN and os.getenv("RENDER") == "true":
+        host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com", host):
+            raise ValueError("Render requires an exact service hostname or CLOUD_ORIGIN")
+        CLOUD_ORIGIN = f"https://{host}"
     if CLOUD_ORIGIN:
         origin = urlsplit(CLOUD_ORIGIN)
         if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password

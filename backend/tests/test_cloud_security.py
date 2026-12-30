@@ -62,3 +62,27 @@ def test_defense_in_depth_security_headers(monkeypatch):
         assert res.headers["x-frame-options"] == "DENY"
         assert res.headers["referrer-policy"] == "no-referrer"
         assert res.headers["cache-control"] == "no-store"
+
+
+def test_render_exact_host_requires_authenticated_cloud(monkeypatch):
+    host = "private-studio.onrender.com"
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", host)
+    assert host not in load(monkeypatch, origin="", key="", mode="0")["ALLOWED_HOSTS"]
+    with pytest.raises(ValueError, match="API key"):
+        load(monkeypatch, origin="", key="")
+    mod = load(monkeypatch, origin="")
+    assert mod["CLOUD_ORIGIN"] == "https://" + host
+    client = TestClient(mod["app"], base_url=mod["CLOUD_ORIGIN"])
+    assert client.get("/api/models").status_code == 401
+    assert client.get("/missing").status_code == 404
+    assert client.get("/missing", headers={"Host": "other.onrender.com"}).status_code == 400
+    assert host not in load(monkeypatch)["ALLOWED_HOSTS"]
+
+
+@pytest.mark.parametrize("host", ["", "*.onrender.com", "host.onrender.com.example", "bad/path.onrender.com"])
+def test_render_rejects_invalid_hostname(monkeypatch, host):
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", host)
+    with pytest.raises(ValueError, match="exact service hostname"):
+        load(monkeypatch, origin="")
