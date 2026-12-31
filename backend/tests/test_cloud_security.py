@@ -86,3 +86,28 @@ def test_render_rejects_invalid_hostname(monkeypatch, host):
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", host)
     with pytest.raises(ValueError, match="exact service hostname"):
         load(monkeypatch, origin="")
+
+
+@pytest.mark.parametrize("available", [False, True])
+def test_render_health_distinguishes_host_from_model_readiness(monkeypatch, available):
+    from fastapi import HTTPException
+
+    host = "private-studio.onrender.com"
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", host)
+    monkeypatch.setenv("LLM_FRAMEWORK", "ollama")
+    mod = load(monkeypatch, origin="")
+
+    async def models(engine):
+        if not available:
+            raise HTTPException(503, "Local model engine unavailable")
+        return ["local-model"]
+
+    monkeypatch.setitem(mod["health"].__globals__, "models", models)
+    client = TestClient(mod["app"], base_url=f"https://{host}")
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["authentication_enabled"] is True
+    assert response.json()["status"] == ("ready" if available else "degraded")
+    assert client.get("/health", headers={"Host": "other.onrender.com"}).status_code == 400
+    assert client.get("/api/models").status_code == 401
