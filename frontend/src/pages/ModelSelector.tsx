@@ -10,7 +10,7 @@ const MODELS = [
   ['Llama 2 (70B)', 'vLLM', 'Local', '40 GB', 'Available'],
 ];
 
-export default function ModelSelector({ settings, setSettings }) {
+export default function ModelSelector({ settings, setSettings }: import('../types').SettingsProps) {
   return (
     <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
       <div className="flex items-center gap-[12px] mb-[24px]">

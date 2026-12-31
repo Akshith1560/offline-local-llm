@@ -41,11 +41,11 @@ offline-local-llm/
 ├── frontend/                   # React web application
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── ChatInterface.jsx
-│   │   │   ├── DocumentUpload.jsx
-│   │   │   ├── ModelSelector.jsx
-│   │   │   └── Settings.jsx
-│   │   ├── App.jsx
+│   │   │   ├── ChatInterface.tsx
+│   │   │   ├── DocumentUpload.tsx
+│   │   │   ├── ModelSelector.tsx
+│   │   │   └── Settings.tsx
+│   │   ├── App.tsx
 │   │   └── index.css
 │   ├── package.json
 │   └── public/

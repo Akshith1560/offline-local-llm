@@ -14,6 +14,17 @@ export default function Card({
   children,
   rowSpan,
   colSpan,
+}: {
+  type?: string;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  thumbnail?: React.ReactNode;
+  badge?: React.ReactNode;
+  action?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+  rowSpan?: number;
+  colSpan?: number;
 }) {
   const pad = type === 'feature' ? 'p-xxl' : 'p-xl'; // feature 32px, product/resource 24px
   const span =

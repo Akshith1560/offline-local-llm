@@ -5,7 +5,7 @@ import Card from '../components/Card';
 import Button from '../components/Button';
 import CornerSquare from '../components/CornerSquare';
 
-export default function Home({ go }) {
+export default function Home({ go }: import('../types').Navigation) {
   const [guide, setGuide] = useState(false);
   return (
     <div className="space-y-[0px]">

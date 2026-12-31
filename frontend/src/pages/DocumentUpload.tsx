@@ -11,7 +11,7 @@ const COLUMNS = ['Document', 'Type', 'Size', 'Status', 'Action'];
 
 export default function DocumentUpload() {
   const [filter, setFilter] = React.useState('All');
-  const [file, setFile] = React.useState(null);
+  const [file, setFile] = React.useState<File | null>(null);
   const [rows, setRows] = React.useState([
     ['research.pdf', 'PDF', '2.4 MB', 'Indexed', 'Delete'],
     ['manual.docx', 'DOCX', '1.1 MB', 'Indexed', 'Delete'],
@@ -20,7 +20,7 @@ export default function DocumentUpload() {
   const visibleRows = rows.filter(row => filter === "All" || row[3] === filter);
   const [deleteModal, setDeleteModal] = React.useState({ open: false, name: '' });
 
-  const handleDelete = (name) => {
+  const handleDelete = (name: string) => {
     setDeleteModal({ open: true, name });
   };
 
@@ -48,7 +48,8 @@ export default function DocumentUpload() {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
           <Button variant="primary" onClick={() => {
-            setRows([...rows, [file.name, file.name.split('.').pop().toUpperCase(),
+            if (!file) return;
+            setRows([...rows, [file.name, file.name.split('.').pop()?.toUpperCase() ?? 'Unknown',
               Math.ceil(file.size / 1024) + ' KB', 'Pending', 'Delete']]);
             setFilter('All');
           }} disabled={!file || rows.some(row => row[0] === file.name)}>

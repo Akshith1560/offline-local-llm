@@ -9,7 +9,7 @@ import CornerSquare from '../components/CornerSquare';
 const API_URL = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
 const connected = Boolean(API_URL) || process.env.REACT_APP_SAME_ORIGIN_API === 'true';
 
-export default function ChatInterface({ go, settings }) {
+export default function ChatInterface({ go, settings }: import('../types').Navigation & Pick<import('../types').SettingsProps, 'settings'>) {
   const [input, setInput] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [messages, setMessages] = React.useState([
@@ -18,7 +18,7 @@ export default function ChatInterface({ go, settings }) {
       : 'Preview only. Open your private studio to run a model. This page will not send messages.', },
   ]);
 
-  const handleSend = async (e) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const message = input.trim();
     if (!connected || !message || loading) return;
@@ -50,7 +50,7 @@ export default function ChatInterface({ go, settings }) {
         text: data.response || data.reply || JSON.stringify(data),
       }]);
     } catch (error) {
-      setMessages([...next, { role: 'assistant', text: `Request failed: ${error.message}` }]);
+      setMessages([...next, { role: 'assistant', text: `Request failed: ${error instanceof Error ? error.message : "Unknown error"}` }]);
     } finally {
       setLoading(false);
     }

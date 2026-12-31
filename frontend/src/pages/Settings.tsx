@@ -5,14 +5,14 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import CornerSquare from '../components/CornerSquare';
 
-export default function Settings({ settings, setSettings }) {
+export default function Settings({ settings, setSettings }: import('../types').SettingsProps) {
   const [draft, edit] = useState(settings);
   const [status, notify] = useState('');
-  function field(key) {
+  function field(key: keyof typeof draft) {
     return {
       value: draft[key],
       'aria-label': key,
-      onChange: (e) => { edit({ ...draft, [key]: e.target.value }); notify(''); },
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => { edit({ ...draft, [key]: e.target.value }); notify(''); },
     };
   }
   return (

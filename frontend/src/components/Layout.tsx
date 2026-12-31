@@ -4,7 +4,7 @@ import UtilityBar from './UtilityBar'
 import PrimaryNav from './PrimaryNav'
 import Footer from './Footer'
 
-export default function Layout({ children, go }) {
+export default function Layout({ children, go }: React.PropsWithChildren<import('../types').Navigation>) {
   return (
     <div className="min-h-screen flex flex-col bg-nvidia-canvas text-nvidia-ink">
       <UtilityBar />

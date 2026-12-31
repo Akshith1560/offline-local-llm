@@ -6,7 +6,7 @@ import Button from './Button';
 
 const LINKS = ['Home', 'Chat', 'Documents', 'Models', 'Settings'];
 
-export default function PrimaryNav({ onSelect }) {
+export default function PrimaryNav({ onSelect }: { onSelect: (name: string) => void }) {
   const [open, setOpen] = useState(false);
 
   return (
