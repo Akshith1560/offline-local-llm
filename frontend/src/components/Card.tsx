@@ -3,6 +3,19 @@
 // Supports optional rowSpan/colSpan for the bento feature grid.
 import CornerSquare from './CornerSquare';
 
+type Props = {
+  type?: string
+  title?: React.ReactNode
+  description?: React.ReactNode
+  thumbnail?: React.ReactNode
+  badge?: React.ReactNode
+  action?: React.ReactNode
+  className?: string
+  children?: React.ReactNode
+  rowSpan?: number
+  colSpan?: number
+}
+
 export default function Card({
   type = 'feature',
   title,
@@ -14,7 +27,7 @@ export default function Card({
   children,
   rowSpan,
   colSpan,
-}) {
+}: Props) {
   const pad = type === 'feature' ? 'p-xxl' : 'p-xl'; // feature 32px, product/resource 24px
   const span =
     (rowSpan ? `row-span-${rowSpan}` : '') +

@@ -1,7 +1,11 @@
 // NVIDIA table: canvas cells, 1px hairline rules, no shadow, ink header, muted body.
 // Alternating rows use surface-soft per the surface palette. Optional caption for
 // diagnostics / data panels.
-export default function Table({ columns, rows, caption, className = '' }) {
+type Props = {
+  columns: string[]; rows: React.ReactNode[][]; caption?: string; className?: string
+}
+
+export default function Table({ columns, rows, caption, className = '' }: Props) {
   return (
     <div className={`overflow-x-auto border border-nvidia-hairline rounded-sm ${className}`}>
       {caption && (

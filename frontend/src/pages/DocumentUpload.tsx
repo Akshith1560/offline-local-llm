@@ -10,7 +10,7 @@ import Modal from '../components/Modal';
 const COLUMNS = ['Document', 'Type', 'Size', 'Status', 'Action'];
 
 export default function DocumentUpload() {
-  const [file, setFile] = React.useState(null);
+  const [file, setFile] = React.useState<File | null>(null);
   const [rows, setRows] = React.useState([
     ['research.pdf', 'PDF', '2.4 MB', 'Indexed', 'Delete'],
     ['manual.docx', 'DOCX', '1.1 MB', 'Indexed', 'Delete'],
@@ -18,7 +18,7 @@ export default function DocumentUpload() {
   ]);
   const [deleteModal, setDeleteModal] = React.useState({ open: false, name: '' });
 
-  const handleDelete = (name) => {
+  const handleDelete = (name: string) => {
     setDeleteModal({ open: true, name });
   };
 

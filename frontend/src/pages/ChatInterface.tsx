@@ -5,6 +5,7 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import CornerSquare from '../components/CornerSquare';
+declare const process: { env: { REACT_APP_API_URL?: string } };
 
 const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
 
@@ -15,7 +16,7 @@ export default function ChatInterface() {
     { role: 'assistant', text: 'Hello. I am running fully offline. How can I help?' },
   ]);
 
-  const handleSend = async (e) => {
+  const handleSend = async (e: React.SyntheticEvent) => {
     e.preventDefault();
     const message = input.trim();
     if (!message || loading) return;
@@ -44,7 +45,7 @@ export default function ChatInterface() {
         text: data.response || data.reply || JSON.stringify(data),
       }]);
     } catch (error) {
-      setMessages([...next, { role: 'assistant', text: `Request failed: ${error.message}` }]);
+      setMessages([...next, { role: 'assistant', text: `Request failed: ${error instanceof Error ? error.message : String(error)}` }]);
     } finally {
       setLoading(false);
     }

@@ -3,12 +3,22 @@
 // Escape key, or the onClose callback. No animation — respects prefers-reduced-motion.
 import React, { useEffect, useRef } from 'react';
 
-export default function Modal({ isOpen, onClose, title, children, confirmLabel, onConfirm, cancelLabel = 'Cancel' }) {
-  const panelRef = useRef(null);
+type Props = {
+  isOpen: boolean
+  onClose: () => void
+  title?: React.ReactNode
+  children: React.ReactNode
+  confirmLabel?: string
+  onConfirm?: () => void
+  cancelLabel?: string
+}
+
+export default function Modal({ isOpen, onClose, title, children, confirmLabel, onConfirm, cancelLabel = 'Cancel' }: Props) {
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleEsc = (e) => {
+    const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', handleEsc);
@@ -19,7 +29,7 @@ export default function Modal({ isOpen, onClose, title, children, confirmLabel, 
 
   if (!isOpen) return null;
 
-  const handleBackdropClick = (e) => {
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) onClose();
   };
 

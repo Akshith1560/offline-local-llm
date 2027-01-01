@@ -6,7 +6,11 @@ import Button from './Button';
 
 const LINKS = ['Products', 'Solutions', 'Industries', 'Resources', 'Support', 'Company'];
 
-export default function PrimaryNav({ onSelect }) {
+type Props = {
+  onSelect?: (link: string) => void
+}
+
+export default function PrimaryNav({ onSelect }: Props) {
   const [open, setOpen] = useState(false);
 
   return (

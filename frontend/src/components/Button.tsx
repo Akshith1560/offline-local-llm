@@ -1,13 +1,21 @@
 // NVIDIA button vocabulary (button-primary / outline / ghost-link / disabled).
 // Height 44px meets WCAG AA touch targets; 2px radius; green is the single accent.
 // Transitions are reduced-motion-safe via index.css prefers-reduced-motion override.
+type Props = {
+  children: React.ReactNode
+  variant?: 'primary' | 'primary-on-dark' | 'outline' | 'outline-on-dark' | 'ghost' | 'disabled'
+  onClick?: React.MouseEventHandler<HTMLButtonElement>
+  disabled?: boolean
+  className?: string
+}
+
 export default function Button({
   children,
   variant = 'primary',
   onClick,
   disabled,
   className = '',
-}) {
+}: Props) {
   const base =
     'font-sans text-[16px] font-bold leading-[1.25] tracking-normal rounded-sm transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nvidia-green focus-visible:ring-offset-2'
 

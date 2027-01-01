@@ -4,7 +4,11 @@ import UtilityBar from './UtilityBar'
 import PrimaryNav from './PrimaryNav'
 import Footer from './Footer'
 
-export default function Layout({ children }) {
+type Props = {
+  children: React.ReactNode
+}
+
+export default function Layout({ children }: Props) {
   return (
     <div className="min-h-screen flex flex-col bg-nvidia-canvas text-nvidia-ink">
       <UtilityBar />

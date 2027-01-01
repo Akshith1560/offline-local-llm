@@ -25,9 +25,9 @@ const PAGE_LABELS = {
 };
 
 export default function App() {
-  const [page, setPage] = React.useState('home');
+  const [page, setPage] = React.useState<keyof typeof PAGES>('home');
 
-  const go = (name) => setPage((name in PAGES ? name : 'home'));
+  const go = (name: keyof typeof PAGES) => setPage((name in PAGES ? name : 'home'));
   const Page = PAGES[page] || Home;
 
   return (
@@ -45,7 +45,7 @@ export default function App() {
             </button>
           </div>
           <div className="flex items-center gap-[2px] shrink-0">
-            {['home', 'chat', 'documents', 'models', 'settings'].map((key) => {
+            {(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((key) => {
               const active = page === key;
               return (
                 <button
@@ -70,7 +70,7 @@ export default function App() {
         </div>
       </nav>
       <main className="flex-grow">
-        <Page go={go} />
+        <Page />
       </main>
     </Layout>
   );
