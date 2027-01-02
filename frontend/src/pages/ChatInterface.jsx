@@ -54,7 +54,7 @@ export default function ChatInterface() {
     <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
       <div className="flex items-center gap-[12px] mb-[24px]">
         <CornerSquare className="mr-[8px]" />
-        <h2 className="text-[20px] font-bold leading-[1.25]">Chat</h2>
+        <h2 className="text-[20px] font-bold leading-[1.25] uppercase tracking-tight">Chat</h2>
       </div>
       <div className="grid lg:grid-cols-12 gap-xl">
         <div className="lg:col-span-8">

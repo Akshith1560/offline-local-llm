@@ -12,10 +12,10 @@ const MODELS = [
 
 export default function ModelSelector() {
   return (
-    <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
+    <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section bg-nvidia-surface-dark-2 text-nvidia-on-dark">
       <div className="flex items-center gap-[12px] mb-[24px]">
         <span className="w-[12px] h-[12px] bg-nvidia-green rounded-none"></span>
-        <h2 className="text-[20px] font-bold leading-[1.25]">Models</h2>
+        <h2 className="text-[20px] font-bold leading-[1.25] uppercase tracking-tight">Models</h2>
       </div>
       <div className="grid gap-xl md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {MODELS.map((m) => (

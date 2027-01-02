@@ -31,7 +31,7 @@ export default function DocumentUpload() {
     <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
       <div className="flex items-center gap-[12px] mb-[24px]">
         <span className="w-[12px] h-[12px] bg-nvidia-green rounded-none"></span>
-        <h2 className="text-[20px] font-bold leading-[1.25]">Documents</h2>
+        <h2 className="text-[20px] font-bold leading-[1.25] uppercase tracking-tight">Documents</h2>
       </div>
       <Card type="product-card">
         <Input

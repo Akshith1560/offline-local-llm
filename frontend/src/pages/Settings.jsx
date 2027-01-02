@@ -9,7 +9,7 @@ export default function Settings() {
     <div className="max-w-[1280px] mx-auto px-[24px] nvidia-section">
       <div className="flex items-center gap-[12px] mb-[24px]">
         <CornerSquare className="mr-[8px]" />
-        <h2 className="text-[20px] font-bold leading-[1.25]">Settings</h2>
+        <h2 className="text-[20px] font-bold leading-[1.25] uppercase tracking-tight">Settings</h2>
       </div>
       <Card type="product-card">
         <div className="space-y-[24px]">

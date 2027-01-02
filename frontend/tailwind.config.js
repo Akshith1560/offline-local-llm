@@ -13,6 +13,7 @@ module.exports = {
           'surface-dark': '#000000',
           'surface-soft': '#f7f7f7',
           'surface-elevated': '#1a1a1a',
+          'surface-dark-2': '#111111',
           hairline: '#cccccc',
           'hairline-strong': '#5e5e5e',
           body: '#1a1a1a',

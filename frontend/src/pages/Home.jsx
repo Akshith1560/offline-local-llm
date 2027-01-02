@@ -18,7 +18,7 @@ export default function Home() {
             <CornerSquare className="mr-[8px]" />
             Offline AI assistant
           </div>
-          <h1 className="text-[48px] font-bold leading-[1.25] mb-[24px] max-w-[480px]">
+          <h1 className="text-[48px] font-bold leading-[1.25] mb-[24px] max-w-[480px] uppercase tracking-tighter">
             Run LLMs entirely offline
           </h1>
           <p className="text-[22px] font-normal leading-[1.75] mb-[40px] max-w-[480px] text-nvidia-on-dark-mute">
@@ -37,7 +37,7 @@ export default function Home() {
         <div className="max-w-[1280px] mx-auto px-[24px]">
           <div className="flex items-center gap-[12px] mb-[24px]">
             <CornerSquare className="mr-[8px]" />
-            <h2 className="text-[20px] font-bold leading-[1.25]">Capabilities</h2>
+            <h2 className="text-[20px] font-bold leading-[1.25] uppercase tracking-tight">Capabilities</h2>
           </div>
           <div className="bento-grid">
             <Card
