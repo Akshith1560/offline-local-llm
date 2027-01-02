@@ -25,7 +25,7 @@ docker compose -f docker/docker-compose.yml build backend
 docker compose -f docker/docker-compose.yml run --rm --no-deps backend python -m pytest backend/tests -q
 ```
 
-For the optional browser test, use a disposable empty index and an authenticated Studio on loopback port 8000 with a matching .free-cloud/api-key and working local generation and embedding models. The test adds two synthetic documents. Run `CHROMIUM_PATH=/usr/bin/chromium python scripts/studio_browser_check.py` with Python Playwright available. The observed answer depends on model weights.
+For the optional browser test, use a disposable empty index and an authenticated Studio on loopback port 8000 with a matching .free-cloud/api-key and working local generation and embedding models. The test adds two synthetic documents. Run `npm ci --prefix typed-ui/studio` followed by `CHROMIUM_PATH=/usr/bin/chromium npm --prefix typed-ui/studio test` using Node 24. The observed answer depends on model weights.
 
 ## Review boundary
 
@@ -91,3 +91,7 @@ Verification results (all `[VERIFIED-EXECUTION]`, Python 3.13.1):
 No verified backend/test code issue found requiring a fix. Legacy `README.md`, `docs/API.md`, and the original offline edition preserved unchanged.
 
 Updated `STUDIO_V1_ACCEPTANCE.md` with this evidence; committing reviewed files on `hardening/v80-studio-v1-acceptance-and-audit` and opening a PR against main (no merge).
+
+### Studio TypeScript migration
+
+Edit typed-ui/studio/app.ts and run npm --prefix typed-ui/studio run build. Commit the generated backend/web/app.js with the source. The browser acceptance test now lives at typed-ui/studio/browser.mts. Both the original Python test and its TypeScript replacement passed against a local fixture in Chromium at desktop and mobile viewport sizes. Real model acceptance runs separately in GitHub Actions. Physical-device behavior remains unverified.

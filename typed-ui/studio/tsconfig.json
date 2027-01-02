@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "none",
+    "strict": true,
+    "types": [],
+    "noEmitOnError": true,
+    "outFile": "../../backend/web/app.js"
+  },
+  "files": ["app.ts"]
+}

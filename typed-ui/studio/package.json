@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc --noEmit --skipLibCheck --strict --module nodenext --target es2022 browser.mts && node --experimental-strip-types browser.mts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}
